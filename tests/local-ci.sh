@@ -117,7 +117,18 @@ fi
 # --- docker: the distribution jobs (CI's awks, debian, package, container jobs) ---
 
 if run_section docker; then
-  if command -v docker >/dev/null 2>&1; then
+  # A container runs the suites as root, whose tar keeps this checkout's
+  # modes. With a umask of 002, every file git rewrote (a checkout, a
+  # cherry-pick, a rebase) is group-writable, and Tigris, rightly, ignores
+  # a tigris.conf like that (con003c): every suite then fails for a reason
+  # that has nothing to do with the change. CI's fresh checkout never is.
+  loose=`git ls-files -z | xargs -0 sh -c 'find "$@" -maxdepth 0 ! -type l -perm /022 2>/dev/null' sh | head -3 | tr '\n' ' '`
+  if [ -n "$loose" ]; then
+    say "== docker: not run, files in this checkout are group- or world-writable ($loose...)"
+    say "   the container suites would all fail on con003c; fix with:"
+    say "   git ls-files -z | xargs -0 chmod go-w"
+    fail=1
+  elif command -v docker >/dev/null 2>&1; then
     say "== docker: every suite under mawk, gawk and busybox awk"
     docker run --rm -v "$PWD:/tiger:ro" debian:stable sh -c 'apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq binutils file procps diffutils bsdextrautils sudo python3-jsonschema >/dev/null 2>&1; sh /tiger/tests/all.sh' || fail=1
     docker run --rm -v "$PWD:/tiger:ro" archlinux:latest sh -c 'pacman -Sy --noconfirm -q inetutils binutils file diffutils procps-ng sudo python-jsonschema >/dev/null 2>&1; sh /tiger/tests/all.sh' || fail=1
