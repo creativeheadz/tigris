@@ -155,5 +155,17 @@ listed=`cd "$W" && R="$R" sh -c '
 [ -z "$listed" ] && ok "a symlink loop in the image lists nothing, not this host's /" ||
   bad "a symlink loop in the image listed: `echo $listed | cut -c1-120`"
 
+# A wildcard in a directory part: each directory of the image it matches
+# is one name, blanks and all, and is never expanded against this host.
+mkdir -p "$R/etc/a dir" "$R/etc/plain"; : > "$R/etc/a dir/x.conf"; : > "$R/etc/plain/x.conf"
+globbed=`cd "$W" && R="$R" sh -c '
+  . ./config -q >/dev/null 2>&1; . ./initdefs >/dev/null 2>&1
+  TIGRIS_ROOT=$R; TIGRIS_LINKS=$WORKDIR/links.glob
+  sh ./util/rootpath "$TIGRIS_ROOT" "$TIGRIS_LINKS" < /dev/null 2>/dev/null
+  export TIGRIS_ROOT TIGRIS_LINKS
+  rootglob "/etc/*/x.conf"' 2>/dev/null | sort | tr '\n' '|'`
+[ "$globbed" = "/etc/a dir/x.conf|/etc/plain/x.conf|" ] && ok "a wildcard over directories keeps a name with a blank whole" ||
+  bad "rootglob over a directory with a blank: $globbed"
+
 [ $fail -eq 0 ] && echo "PASS" || { echo "--- findings"; grep '"type":"finding"' "$json" | cut -c1-220; echo "--- output"; cat "$W/out"; }
 exit $fail

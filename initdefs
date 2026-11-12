@@ -237,7 +237,7 @@ accepted_message()
   [ -n "$ACCEPT_FILE" ] && [ -f "$ACCEPT_FILE" ] || return 1
   __today=`$DATE +%Y%m%d 2>/dev/null`
   __tab=`printf '\t'`
-  while IFS="$__tab" read __aid __auntil __aglob __areason
+  while IFS="$__tab" read -r __aid __auntil __aglob __areason
   do
     case "$__aid" in ''|\#*) continue ;; esac
     [ "$__aid" = "$1" ] || continue
@@ -865,9 +865,12 @@ rootglob()
   esac
   set -- "${1%/*}" "${1##*/}"
   [ -n "$1" ] || set -- / "$2"
-  for __gd in `rootglob "$1"`
+  # (a directory of the audited system is read line by line: unquoted in
+  # a for list, a name with a blank would split and one with a wildcard
+  # would be expanded against this host's files)
+  rootglob "$1" | while IFS= read -r __gd
   do
-    rootls "$__gd" | while read -r __gent
+    rootls "$__gd" | while IFS= read -r __gent
     do
       case "${__gent##*/}" in
         .*) case "$2" in .*) ;; *) continue;; esac;;
