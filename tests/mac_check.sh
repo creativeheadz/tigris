@@ -62,6 +62,25 @@ has '--INFO-- [mac003i] SELinux is enforcing.' && ok "SELinux enforcing: mac003i
 echo 0 > "$W/se/sys/fs/selinux/enforce"
 go se
 has '--WARN-- [mac002w] SELinux is in permissive mode' && ok "SELinux permissive: mac002w" || { bad "permissive"; cat "$W/out"; }
+# the running mode against the configured one
+mkdir -p "$W/se/etc/selinux"
+printf '# This file controls the state of SELinux on the system.\nSELINUX=enforcing\nSELINUXTYPE=targeted\n' > "$W/se/etc/selinux/config"
+go se
+has '--WARN-- [mac009w] SELinux is permissive now, though /etc/selinux/config sets SELINUX=enforcing' && has '[mac002w]' &&
+  ok "permissive by setenforce on a system configured to enforce: mac009w beside mac002w" || { bad "switched off"; cat "$W/out"; }
+echo 1 > "$W/se/sys/fs/selinux/enforce"
+go se
+! grep -q 'mac009w' "$W/out" && has '[mac003i]' && ok "enforcing as configured: no mac009w" || { bad "agree"; cat "$W/out"; }
+printf '#SELINUX=enforcing\n  SELINUX = Permissive  # for now\nSELINUXTYPE=targeted\n' > "$W/se/etc/selinux/config"
+go se
+has '--WARN-- [mac009w] SELinux is enforcing now, but /etc/selinux/config sets SELINUX=permissive: from the next boot it denies nothing.' &&
+  ok "enforcing until the next boot only: mac009w" || { bad "next boot"; cat "$W/out"; }
+echo 0 > "$W/se/sys/fs/selinux/enforce"
+go se
+! grep -q 'mac009w' "$W/out" && has '[mac002w]' && ok "permissive as configured: mac002w alone" || { bad "permissive agree"; cat "$W/out"; }
+printf 'SELINUX=disabled\n' > "$W/se/etc/selinux/config"; echo 1 > "$W/se/sys/fs/selinux/enforce"
+go se
+has 'sets SELINUX=disabled' && ok "enforcing now, disabled at the next boot: mac009w" || { bad "disabled"; cat "$W/out"; }
 sys none "capability,yama,landlock"
 go none
 has '[mac001w]' && has 'Neither AppArmor nor SELinux is active (security modules: capability,yama,landlock).' &&

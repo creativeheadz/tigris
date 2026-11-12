@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 108 check scripts, 620 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 108 check scripts, 621 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -175,6 +175,9 @@ and CSV), scan identities (`--identity`, `identities_differ` in
   (mod003w). Offline it reads every kernel the image holds. The
   reference desktop: SCTP and TIPC; six filesystems, hfs and hfsplus
   loaded with nothing of the kind mounted.
+- [x] `check_mac` compares SELinux's running mode with `SELINUX=` in
+  /etc/selinux/config (mac009w, round 5): enforcing until the next
+  boot only, or switched off by hand where the file says enforcing.
 
 **Released: 4.0.0 (22 October 2026).** Tigris's own names: `tigris.conf`,
 the `Tigris_*` settings, `/etc/tigris` and `tigris explain`, with every

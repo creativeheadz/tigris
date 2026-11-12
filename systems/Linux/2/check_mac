@@ -29,10 +29,14 @@
 #                 profile) and PaX (softmode off means on). TOMOYO's
 #                 verdict stands on its own: where it reports, the
 #                 "neither AppArmor nor SELinux" warning stays quiet.
+# 11/12/2026 - SELinux's running mode against SELINUX= in
+#                 /etc/selinux/config (mac009w): enforcing until the next
+#                 boot only, or switched off by hand on a system
+#                 configured to enforce.
 #
 # References:
 #   https://gitlab.com/apparmor/apparmor/-/wikis/Documentation
-#   man 8 selinux
+#   man 8 selinux, man 5 selinux_config, man 8 setenforce
 #   https://tomoyo.osdn.jp/documentation/
 #   https://pax.grsecurity.net/docs/
 #
@@ -145,6 +149,20 @@ case ",$lsm," in
       1) message INFO mac003i "" "SELinux is enforcing." ;;
       0) message WARN mac002w "SELinux denies nothing in permissive mode; it only logs. Set SELINUX=enforcing in /etc/selinux/config (and 'setenforce 1' for now) once the logged denials ('ausearch -m avc') are dealt with." "SELinux is in permissive mode: it logs what its policy would deny, and denies nothing." ;;
       *) message WARN mac001w "SELinux is active but has no policy loaded." "No mandatory access control is enforcing: a compromised service can reach everything its user can." ;;
+    esac
+    # The mode it runs in against the one it boots into: setenforce
+    # changes the first, SELINUX= in /etc/selinux/config sets the second
+    # (selinux_config(5)), and each can be changed without the other
+    running=`$CAT "$sys/fs/selinux/enforce" 2>/dev/null`
+    configured=`$AWK '
+      { line = $0; sub(/^[ \t]+/, "", line) }
+      line ~ /^SELINUX[ \t]*=/ { sub(/^SELINUX[ \t]*=[ \t]*/, "", line); sub(/[ \t#].*/, "", line); v = tolower(line) }
+      END { print v }' "${Tigris_Sysctl_Root:-}/etc/selinux/config" 2>/dev/null`
+    case "$running:$configured" in
+      1:permissive|1:disabled)
+        message WARN mac009w "Set SELINUX=enforcing in /etc/selinux/config, so the next boot enforces as this one does." "SELinux is enforcing now, but /etc/selinux/config sets SELINUX=$configured: from the next boot it denies nothing." ;;
+      0:enforcing)
+        message WARN mac009w "Run 'setenforce 1' once whatever it was switched off for is done; 'ausearch -m MAC_STATUS' shows who switched it and when." "SELinux is permissive now, though /etc/selinux/config sets SELINUX=enforcing: it was switched off on the running system (setenforce 0, or enforcing=0 on the kernel's command line)." ;;
     esac
     ;;
   *,apparmor,*)

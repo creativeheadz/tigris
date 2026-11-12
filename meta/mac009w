@@ -1,0 +1,28 @@
+Id: mac009w
+Severity: WARN
+Category: kernel
+Check: check_mac
+Fix: Make the two agree on enforcing: SELINUX=enforcing in /etc/selinux/config, and 'setenforce 1' on the running system.
+References: selinux_config(5); setenforce(8); getenforce(8); selinux(8)
+Controls: CIS 4.1; NIST AC-3(3); ISO 8.9; CE Secure configuration
+
+The mode SELinux runs in differs from the mode it is configured to
+boot into. setenforce changes the running mode at once and until the
+next boot; SELINUX= in /etc/selinux/config decides what each boot
+starts with. Either can be changed without the other, and both ways
+are worth knowing about.
+
+Enforcing now, with SELINUX=permissive or disabled in the file: the
+system is protected until it restarts and then denies nothing, with no
+further change by anyone. This is what is left when the file was
+edited "for now" and the edit forgotten, and what an intruder leaves
+who wants the protection gone without anything visibly changing today.
+
+Permissive now, with SELINUX=enforcing in the file: someone switched it
+off on the running system (setenforce 0), or the kernel was started
+with enforcing=0. The audit log says who and when:
+
+    ausearch -m MAC_STATUS
+
+mac002w reports the permissive mode itself; this finding says that it
+is not how the system is configured.
