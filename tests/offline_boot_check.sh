@@ -153,6 +153,23 @@ printf '%s\n' "$out" | grep -q 'emergency.service' && bad "a masked emergency.se
   ok "a unit masked in /etc (linked to /dev/null) starts nothing: quiet"
 printf 'root:$y$j9T$salt$hash:19000:0:99999:7:::\n' > "$sd/etc/shadow"
 [ -z "`single "$sd"`" ] && ok "SYSTEMD_SULOGIN_FORCE=1 with root's password set: quiet" || bad "forced, root unlocked: `single "$sd"`"
+# debug-shell.service: shipped and not enabled says nothing; enabled, or
+# pulled in by the kernel's command line (the generator's link under
+# /run), is a root shell on tty9; masked, the link starts nothing
+printf '[Unit]\nDescription=Early root shell on /dev/tty9 FOR DEBUGGING ONLY\n\n[Service]\nExecStart=/usr/bin/bash\nTTYPath=/dev/tty9\n\n[Install]\nWantedBy=sysinit.target\n' > "$sd/usr/lib/systemd/system/debug-shell.service"
+[ -z "`single "$sd"`" ] && ok "debug-shell.service shipped, not enabled: quiet" || bad "debug-shell not enabled: `single "$sd"`"
+mkdir -p "$sd/etc/systemd/system/sysinit.target.wants"
+ln -s /usr/lib/systemd/system/debug-shell.service "$sd/etc/systemd/system/sysinit.target.wants/debug-shell.service"
+single "$sd" | grep -q 'FAIL.*sum004f.*debug-shell.service is enabled (linked in /etc/systemd/system/sysinit.target.wants)' &&
+  ok "debug-shell.service enabled: sum004f, naming the link's directory" || bad "debug-shell enabled: `single "$sd"`"
+ln -s /dev/null "$sd/etc/systemd/system/debug-shell.service"
+[ -z "`single "$sd"`" ] && ok "debug-shell.service enabled but masked: quiet" || bad "debug-shell masked: `single "$sd"`"
+rm -r "$sd/etc/systemd/system/debug-shell.service" "$sd/etc/systemd/system/sysinit.target.wants"
+mkdir -p "$sd/run/systemd/generator/sysinit.target.wants"
+ln -s /usr/lib/systemd/system/debug-shell.service "$sd/run/systemd/generator/sysinit.target.wants/debug-shell.service"
+single "$sd" | grep -q 'FAIL.*sum004f.*linked in /run/systemd/generator/sysinit.target.wants' &&
+  ok "debug-shell.service pulled in by the kernel's command line: sum004f" || bad "debug-shell generator: `single "$sd"`"
+rm -r "$sd/run"
 # GRUB 2, check_lilo alone (called directly, it runs as a user too)
 lilo() {
   ( cd "$W" && TIGERHOMEDIR=$W TIGRIS_ROOT="$1" sh ./systems/Linux/2/check_lilo ) 2>&1 |

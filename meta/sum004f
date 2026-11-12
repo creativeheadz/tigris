@@ -1,0 +1,22 @@
+Id: sum004f
+Severity: FAIL
+Category: boot
+Check: check_single
+Fix: Run 'systemctl disable debug-shell.service', and take systemd.debug_shell off the kernel command line if it is there.
+References: systemd-debug-generator(8); systemd.unit(5); systemd.special(7)
+Controls: CIS 4.1; NIST AC-3, IA-2; ISO 8.5, 8.9; CE Secure configuration
+
+debug-shell.service is enabled. systemd ships it for debugging a boot
+that hangs: it starts a root shell on /dev/tty9 early in the boot, with
+no login and no password, and starts it again whenever it exits. Left
+enabled, anyone who can reach the console, or a virtual machine's
+console, switches to the ninth terminal and is root.
+
+It runs when something wants it. "systemctl enable debug-shell" links it
+into /etc/systemd/system/sysinit.target.wants, and stays until it is
+disabled. systemd.debug_shell on the kernel's command line pulls it in
+for that boot: systemd-debug-generator writes the same link under
+/run/systemd, which is where a running system shows it; then the
+option has to come off the boot loader's configuration as well. The
+finding names the directory the link was found in. A unit masked
+(linked to /dev/null) starts nothing and is not reported.

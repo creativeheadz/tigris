@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 107 check scripts, 616 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 107 check scripts, 617 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -157,6 +157,12 @@ and CSV), scan identities (`--identity`, `identities_differ` in
 `Tigris_FSScan_SkipMounts`), and signed release artefacts with
 `packaging/verify-sigs.sh` to prove them. The full list is in
 `CHANGES`.
+
+**On master since 4.1.0:**
+- [x] `check_single` judges `debug-shell.service`: enabled, or pulled
+  in by `systemd.debug_shell` on the kernel's command line, it is a
+  root shell on tty9 that asks for no password (sum004f); masked, it
+  starts nothing.
 
 **Released: 4.0.0 (22 October 2026).** Tigris's own names: `tigris.conf`,
 the `Tigris_*` settings, `/etc/tigris` and `tigris explain`, with every

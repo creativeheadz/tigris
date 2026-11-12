@@ -37,10 +37,14 @@
 #                     busybox's. A lilo.conf without a password no longer
 #                     hides a missing sulogin line, and any runlevel S
 #                     entry running sulogin counts, not only Debian's.
+# 11/12/2026 atrimbitas - debug-shell.service enabled, or pulled in by
+#                     systemd.debug_shell on the kernel's command line, is
+#                     a root shell on tty9 with no login (sum004f).
 #
 # References:
 #   man 8 sulogin, man 5 inittab, man 8 systemd-sulogin-shell,
-#   man 5 systemd.unit, man 7 systemd.special (rescue.target, emergency.target)
+#   man 5 systemd.unit, man 7 systemd.special (rescue.target, emergency.target),
+#   man 8 systemd-debug-generator
 #
 #-----------------------------------------------------------------------------
 #
@@ -240,6 +244,33 @@ do
       ;;
   esac
 done
+
+# ---- systemd: debug-shell.service
+#
+# debug-shell.service is a root shell on /dev/tty9 that asks for nothing,
+# started early in the boot and started again whenever it exits
+# (systemd-debug-generator(8)). It runs when something wants it: enabled
+# ("systemctl enable debug-shell" links it into sysinit.target.wants), or
+# pulled in for one boot by systemd.debug_shell on the kernel's command
+# line, which the generator turns into the same link under /run. Masked,
+# or with no unit file, the link starts nothing.
+if [ -n "`unitfiles debug-shell.service`" ]; then
+  wanted=
+  for d in /etc/systemd/system /run/systemd/system /run/systemd/generator.early /run/systemd/generator /run/systemd/generator.late /usr/local/lib/systemd/system /usr/lib/systemd/system /lib/systemd/system
+  do
+    hd=`__here "$d"`
+    [ -n "$hd" ] && [ -d "$hd" ] || continue
+    for w in "$hd"/*.wants/debug-shell.service "$hd"/*.requires/debug-shell.service
+    do
+      [ -e "$w" ] || [ -L "$w" ] || continue
+      w=${w%/debug-shell.service}
+      wanted=$d/${w##*/}
+      break 2
+    done
+  done
+  [ -n "$wanted" ] &&
+    message FAIL sum004f "" "debug-shell.service is enabled (linked in $wanted): a root shell that asks for no password runs on /dev/tty9 from early in every boot, for anyone at the console."
+fi
 
 # ---- System V init: /etc/inittab
 #
