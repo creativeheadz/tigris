@@ -74,7 +74,7 @@ has "--WARN-- [fsys021w] 2 world-writable files under $W are not listed (see Tig
 go "$F/sub"
 has "--FAIL-- [fsys020f] File $F/sub/deeper is world writable (-rw-rw-rw-, owner $me)." && has "Anyone can change its contents." &&
   ok "under a detail directory: listed, with its mode and owner" || { bad "listed under a prefix"; cat "$W/out"; }
-has "1 world-writable files under $W are not listed" && ! has "File $F/open " &&
+has "1 world-writable file under $W is not listed" && ! has "File $F/open " &&
   ok "the one outside it is still counted" || { bad "the other one"; cat "$W/out"; }
 go '*'
 has "File $F/open is world writable" && has "File $F/sub/deeper is world writable" && ! has fsys021w &&

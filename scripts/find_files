@@ -625,12 +625,16 @@ fi
     }
     END { for (dir in count) print "S " count[dir] " " dir }
   ' $outfile.dangling |
-  while read kind rest
+  while read -r kind rest
   do
     case $kind in
       D) message WARN fsys013w "" "$rest is a dangling symlink." ;;
-      S) set -- $rest
-         message WARN fsys016w "" "$1 dangling symlinks under $2 are not listed (see Tigris_FSScan_DetailDirs)." ;;
+      S) # "COUNT DIRECTORY": the directory may hold blanks and wildcards
+         if [ "${rest%% *}" = 1 ]; then
+           message WARN fsys016w "" "1 dangling symlink under ${rest#* } is not listed (see Tigris_FSScan_DetailDirs)."
+         else
+           message WARN fsys016w "" "${rest%% *} dangling symlinks under ${rest#* } are not listed (see Tigris_FSScan_DetailDirs)."
+         fi ;;
     esac
   done
 } &

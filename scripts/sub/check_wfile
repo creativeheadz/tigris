@@ -101,7 +101,11 @@ haveallvars WORKDIR || exit 1
 	message FAIL fsys020f "$detail" "File $f is world writable (${1:-?}, owner ${2:-?})." ;;
       S)
 	n=${rest%% *}; dir=${rest#* }
-	message WARN fsys021w "" "$n world-writable files under $dir are not listed (see Tigris_FSScan_DetailDirs)." ;;
+	if [ "$n" = 1 ]; then
+	  message WARN fsys021w "" "1 world-writable file under $dir is not listed (see Tigris_FSScan_DetailDirs)."
+	else
+	  message WARN fsys021w "" "$n world-writable files under $dir are not listed (see Tigris_FSScan_DetailDirs)."
+	fi ;;
     esac
   done
 }
