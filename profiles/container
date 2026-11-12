@@ -14,6 +14,7 @@ Tigris_Check_SINGLE=N
 Tigris_Check_RCUMASK=N
 Tigris_Check_NETWORKCONFIG=N
 Tigris_Check_SYSCTL=N
+Tigris_Check_MODULES=N
 Tigris_Check_SYSTEMD=N
 Tigris_Check_FIREWALL=N
 Tigris_Check_SECUREBOOT=N

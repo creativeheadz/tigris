@@ -1,0 +1,30 @@
+Id: mod002i
+Severity: INFO
+Category: kernel
+Check: check_modules
+Fix: For each filesystem nothing here mounts, add 'install NAME /bin/false' and 'blacklist NAME' to a file in /etc/modprobe.d.
+References: modprobe.d(5); modprobe(8); CIS Distribution Independent Linux Benchmark, "Disable unused filesystems"
+Controls: CIS 4.8; NIST CM-7; ISO 8.9; CE Secure configuration
+
+The kernel ships modules for filesystems few systems mount (cramfs,
+freevxfs, hfs, hfsplus, jffs2, squashfs, udf), and nothing in
+modprobe.d disables the ones named. The kernel loads a filesystem the
+first time something is mounted with it, and on a desktop that is
+whatever a plugged-in stick or an opened disk image claims to be: a
+crafted image then reaches parser code that is rarely exercised and
+rarely audited. No distribution disables them as shipped, which is why
+this is an INFO.
+
+Where a filesystem is not used, disable it in a file under
+/etc/modprobe.d:
+
+    install udf /bin/false
+    blacklist udf
+
+A filesystem mounted now is in use and is not named (squashfs on a
+host with snaps); neither is one built into the kernel, which
+modprobe.d cannot disable, or one the kernel does not ship. "Loaded
+now, with none of the kind mounted" marks a module something asked for
+and no longer uses: a boot loader's probe for other systems is the
+usual cause. A filesystem this system does mount now and then (udf for
+DVDs) is taken out of Tigris_Modules_Filesystems in the tigris.conf.

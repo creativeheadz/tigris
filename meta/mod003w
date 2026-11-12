@@ -1,0 +1,16 @@
+Id: mod003w
+Severity: WARN
+Category: kernel
+Check: check_modules
+Fix: Find what loads the module, unload it with 'modprobe -r NAME' if nothing uses it, and rebuild the initramfs.
+References: modprobe.d(5); modprobe(8); kernel-command-line(7)
+Controls: CIS 4.8; NIST CM-7; ISO 8.9; CE Secure configuration
+
+A module is loaded although modprobe.d (or the kernel's command line)
+disables it, so the setting is not doing what whoever wrote it meant.
+Either the line was added after the module was loaded, and holds only
+from the next boot, or something loads the module past modprobe: the
+initramfs, built before the line existed, or insmod, which reads no
+configuration. 'lsmod' shows what holds the module; after 'modprobe -r'
+it should stay away. Rebuild the initramfs (update-initramfs -u,
+dracut -f) so the line is there from the start of the boot.

@@ -111,6 +111,7 @@ check:check_antivirus     | 10.1               | SI-3                     | 8.7 
 # ---- the kernel
 check:check_sysctl        | 4.1, 10.5          | CM-6, SI-16              | 8.9                 | Secure configuration
 check:check_mac           | 4.1                | AC-3(3)                  | 8.9                 | Secure configuration
+check:check_modules       | 4.8                | CM-7                     | 8.9                 | Secure configuration
 id:lin032w                | 4.1                | CM-6, SC-7               | 8.20                | Secure configuration
 id:lin033w                | 4.1                | CM-6, SC-7               | 8.20                | Secure configuration
 id:lin034w                | 4.1                | CM-6, SC-7               | 8.20                | Secure configuration

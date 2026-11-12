@@ -1,0 +1,31 @@
+Id: mod001i
+Severity: INFO
+Category: kernel
+Check: check_modules
+Fix: For each protocol nothing here uses, add 'install NAME /bin/false' and 'blacklist NAME' to a file in /etc/modprobe.d.
+References: modprobe.d(5); modprobe(8); CIS Distribution Independent Linux Benchmark, "Uncommon Network Protocols"
+Controls: CIS 4.8; NIST CM-7; ISO 8.9; CE Secure configuration
+
+The kernel ships modules for network protocols few systems speak
+(DCCP, SCTP, RDS, TIPC), and nothing in modprobe.d disables the ones
+named. The kernel loads a protocol the first time any program, of any
+user, asks for a socket of its family, so code nothing here uses is one
+socket() call away from running in the kernel; several local privilege
+escalations were found in exactly these modules. No distribution
+disables them as shipped, which is why this is an INFO.
+
+Where a protocol is not used, disable it in a file under
+/etc/modprobe.d:
+
+    install sctp /bin/false
+    blacklist sctp
+
+The install line makes modprobe run /bin/false in place of loading the
+module; the blacklist line makes it ignore the module's own aliases,
+which is how a request for the protocol finds it. Either counts as
+disabled here, and so does an alias pointed at nothing
+('alias net-pf-21 off', as Ubuntu ships for RDS) or module_blacklist=
+on the kernel's command line. A protocol this system does speak is
+taken out of Tigris_Modules_Protocols in the tigris.conf. A module the
+kernel does not ship, or has built in, is not named; "loaded now" marks
+one that something has already asked for.

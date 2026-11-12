@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 107 check scripts, 617 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 108 check scripts, 620 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -79,7 +79,7 @@ Settled, so they do not have to be argued again:
 | Change over time     | `tigris-diff` and `tigris-accept`; `tigercron`                  | Mostly point-in-time                     |
 | Package integrity    | dpkg, rpm, apk, pacman, one finding id per kind of problem      | Limited                                  |
 | Offline audit        | `tigris --root`: every check reads an image except the ten that need the running system, nothing in it is run; a container image with every distribution's package tools | None |
-| Tests                | 119 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
+| Tests                | 120 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
 | Lynis parity         | Linux groups covered in Phase A (see below); macOS, BSD done; Solaris backlogged, AIX not planned | 43 test groups across Linux, macOS, BSD, Solaris |
 
 Lynis is broad, maintained and popular (16k GitHub stars). Tigris
@@ -163,6 +163,18 @@ and CSV), scan identities (`--identity`, `identities_differ` in
   in by `systemd.debug_shell` on the kernel's command line, it is a
   root shell on tty9 that asks for no password (sum004f); masked, it
   starts nothing.
+- [x] **`check_modules`** (round 5): the uncommon network protocols
+  (DCCP, SCTP, RDS, TIPC) and filesystems (cramfs, freevxfs, hfs,
+  hfsplus, jffs2, squashfs, udf) the kernel ships as modules and
+  nothing in modprobe.d disables, one INFO per family (mod001i,
+  mod002i), since no distribution disables them as shipped. An
+  install line to true or false, a blacklist, an alias pointed at
+  nothing (Ubuntu's RDS) and the kernel's command line each count; a
+  module built in, not shipped, or a filesystem mounted now is not
+  named. A module loaded although modprobe.d disables it is a WARN
+  (mod003w). Offline it reads every kernel the image holds. The
+  reference desktop: SCTP and TIPC; six filesystems, hfs and hfsplus
+  loaded with nothing of the kind mounted.
 
 **Released: 4.0.0 (22 October 2026).** Tigris's own names: `tigris.conf`,
 the `Tigris_*` settings, `/etc/tigris` and `tigris explain`, with every
