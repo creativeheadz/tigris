@@ -59,6 +59,26 @@ has "[dns007w] Duplicate line in /etc/hosts: '192.0.2.10 db.example'." &&
   ok "a duplicated hosts line, comments aside: dns007w" || { bad "hosts"; cat "$W/out"; }
 grep -q "$r" "$W/out" && bad "a finding names where the root is on this host" || ok "findings name the root's own paths"
 
+# /etc/hosts and the search list. A stock Debian pair says nothing:
+# the host's own name on 127.0.1.1, localhost on both loopbacks.
+h="$W/hosts"; mkdir -p "$h/etc"
+printf 'nameserver 127.0.0.53\noptions edns0 trust-ad\nsearch home.example\n' > "$h/etc/resolv.conf"
+printf '127.0.0.1\tlocalhost\n127.0.1.1\tbox.example box\n\n# The following lines are desirable for IPv6 capable hosts\n::1     localhost ip6-localhost ip6-loopback\nff02::1 ip6-allnodes\n' > "$h/etc/hosts"
+run "$h" "$W/out"
+! grep -q 'dns007w\|dns009f\|dns010w' "$W/out" && ok "a stock hosts file and one search line: nothing said" || { bad "stock hosts"; cat "$W/out"; }
+printf 'nameserver 127.0.0.53\nsearch a.example\n# search commented.example\ndomain b.example\nsearch c.example d.example\n' > "$h/etc/resolv.conf"
+printf '127.0.0.1 localhost\n0:0:0:0:0:0:0:1 localhost\n192.0.2.7 app.example app\n192.0.2.7 App.Example www\n192.0.2.7 app.example www # again\n192.0.2.8 other.example\n' > "$h/etc/hosts"
+run "$h" "$W/out"
+has "[dns010w] 3 search or domain lines in /etc/resolv.conf: the resolver uses the last one only" &&
+  ok "three search and domain lines, a commented one aside: dns010w" || { bad "search lines"; cat "$W/out"; }
+has "[dns007w] /etc/hosts gives '192.0.2.7 app.example' on 3 lines with different aliases" &&
+  ok "an address and name on lines with different aliases: dns007w" || { bad "split entry"; cat "$W/out"; }
+! grep -q 'dns009f' "$W/out" && ok "localhost on ::1 written out in full is still loopback" || { bad "long loopback"; cat "$W/out"; }
+printf '127.0.0.1 localhost\n203.0.113.9 gateway.example LOCALHOST # oops\n' > "$h/etc/hosts"
+run "$h" "$W/out"
+has "--FAIL-- [dns009f] /etc/hosts maps localhost to 203.0.113.9: whatever connects to localhost on this system reaches that address, not this host." &&
+  ok "localhost as an alias of another address: dns009f" || { bad "redirected localhost"; cat "$W/out"; }
+
 # no usable nameserver: none at all, then all invalid
 N=$W/none
 mkdir -p "$N/etc"

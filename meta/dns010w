@@ -1,0 +1,15 @@
+Id: dns010w
+Severity: WARN
+Category: network
+Check: check_dns
+Fix: Put every search domain on one search line in /etc/resolv.conf (or in whatever writes the file: NetworkManager, systemd-resolved, resolvconf).
+References: resolv.conf(5)
+Controls: CIS 4.1; NIST CM-6; ISO 8.9
+
+/etc/resolv.conf holds more than one search line (or domain line, the
+older name for the same thing). The resolver uses the last one only, so
+the domains on the others are never searched: a short name that was
+meant to resolve in one of them is looked up in the wrong domain, or
+not found, and where the wrong domain is someone else's to register the
+answer is theirs to give. All the domains belong on one line, most
+specific first.

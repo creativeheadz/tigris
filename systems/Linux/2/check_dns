@@ -39,9 +39,15 @@
 #                 loads its *.conf only, as PowerDNS does; the 5.x
 #                 recursor's recursor.yml is read too (incoming:
 #                 allow_from, and recursor: include_dir's *.yml).
+# 11/12/2026 - /etc/hosts: localhost on an address that is not a
+#                 loopback one (dns009f), and an address and name on
+#                 several lines with different aliases (dns007w, with
+#                 the duplicated lines). resolv.conf: more than one
+#                 search or domain line, of which only the last counts
+#                 (dns010w).
 #
 # References:
-#   resolv.conf(5), unbound.conf(5), named.conf(5), PowerDNS settings (allow-from)
+#   resolv.conf(5), hosts(5), unbound.conf(5), named.conf(5), PowerDNS settings (allow-from)
 #
 # Tigris: offline
 #
@@ -142,11 +148,21 @@ else
   # resolv.conf's to judge
   case "$first" in 127.*|::1) ;; *) [ $nvalid -eq 1 ] &&
     message INFO dns004i "" "A single nameserver ($first) in /etc/resolv.conf: no fallback if it stops answering." ;; esac
+  # only the last search line counts, and domain is its old name
+  # (resolv.conf(5)): the domains of the others are never searched
+  nsearch=`$AWK '!/^[#;]/ && ($1 == "search" || $1 == "domain") { n++ } END { print n + 0 }' "$resolv"`
+  [ "$nsearch" -gt 1 ] &&
+    message WARN dns010w "" "$nsearch search or domain lines in /etc/resolv.conf: the resolver uses the last one only, and the domains on the others are never searched."
 fi
 
 # /etc/hosts: a duplicated line is confusion the resolver settles by
 # taking the first, so a later copy either never applies or, planted
-# ahead of the real one, misleads everything resolving the name
+# ahead of the real one, misleads everything resolving the name. The
+# same holds for an address and name written on several lines with
+# different aliases after them: hosts(5) wants one line per address.
+# And localhost belongs to the loopback addresses alone: on any other,
+# everything that connects to "localhost" here, with whatever it then
+# sends, goes to that address.
 hosts=`rootfile /etc/hosts`
 if [ -f "$hosts" ]; then
   $SED -e 's/#.*//' -e 's/[ 	][ 	]*/ /g' -e 's/^ //; s/ $//' -e '/^$/d' "$hosts" |
@@ -155,6 +171,28 @@ if [ -f "$hosts" ]; then
   while IFS= read -r dup
   do
     message WARN dns007w "" "Duplicate line in /etc/hosts: '$dup'. The resolver takes the first, so a later copy never applies; planted first, it misleads everything resolving the name."
+  done
+  $SED -e 's/#.*//' -e 's/[ 	][ 	]*/ /g' -e 's/^ //; s/ $//' -e '/^$/d' "$hosts" |
+  $AWK 'NF >= 2 {
+      k = tolower($1) " " tolower($2)
+      if (!(k in first)) { first[k] = $0; order[++n] = k; show[k] = $1 " " $2 }
+      else if ($0 != first[k] && !(($0, k) in seen)) more[k]++
+      seen[$0, k] = 1
+    }
+    END { for (i = 1; i <= n; i++) if (more[order[i]] > 0) print more[order[i]] + 1, show[order[i]] }' |
+  while read -r lines pair
+  do
+    message WARN dns007w "" "/etc/hosts gives '$pair' on $lines lines with different aliases: one line per address is what the resolver expects, and names on the later ones may never apply."
+  done
+  $AWK '{ sub(/#.*/, "") }
+    NF >= 2 {
+      a = tolower($1)
+      if (a ~ /^127\./ || a == "::1" || a ~ /^[0:]+:0*1$/) next
+      for (i = 2; i <= NF; i++) if (tolower($i) == "localhost") { print $1; next }
+    }' "$hosts" |
+  while IFS= read -r addr
+  do
+    message FAIL dns009f "" "/etc/hosts maps localhost to $addr: whatever connects to localhost on this system reaches that address, not this host."
   done
 fi
 

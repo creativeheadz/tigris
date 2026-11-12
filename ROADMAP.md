@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 108 check scripts, 623 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 108 check scripts, 625 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -185,6 +185,13 @@ and CSV), scan identities (`--identity`, `identities_differ` in
   pam005i, an INFO because RHEL and older Ubuntu ship that way. A
   method nothing names is not guessed at. Rocky 9 and openSUSE give
   the INFO; Debian, Arch and the reference desktop (yescrypt) nothing.
+- [x] `check_dns` judges /etc/hosts and the search list (round 5):
+  localhost on an address that is not a loopback one (dns009f), an
+  address and name on several lines with different aliases (dns007w,
+  beside the duplicated lines), and more than one search or domain
+  line in resolv.conf, of which only the last counts (dns010w). The
+  host's own name missing from /etc/hosts, or on 127.0.1.1, is how
+  Fedora and Debian ship and is not judged.
 
 **Released: 4.0.0 (22 October 2026).** Tigris's own names: `tigris.conf`,
 the `Tigris_*` settings, `/etc/tigris` and `tigris explain`, with every

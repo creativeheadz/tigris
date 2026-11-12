@@ -1,0 +1,21 @@
+Id: dns009f
+Severity: FAIL
+Category: network
+Check: check_dns
+Fix: Take localhost off that line in /etc/hosts; it belongs on 127.0.0.1 and ::1 only. Then find out who put it there.
+References: hosts(5); RFC 6761, 6.3
+Controls: CIS 4.1; NIST CM-6, SC-20; ISO 8.9; CE Secure configuration
+
+/etc/hosts gives the name localhost to an address that is not a
+loopback one. Programs are written in the belief that localhost is this
+machine (RFC 6761 says they may be): a database client, a mail relay, a
+monitoring agent, a web application talking to its own back end all
+connect to "localhost" and send what they would only send to themselves,
+passwords included. With this line they connect to the address named,
+and whatever answers there receives it.
+
+The file is root's to write, so the line is either a mistake (localhost
+added as an alias of the host's own address) or was put there on
+purpose by someone who had root. Either way it should go: localhost
+belongs on 127.0.0.1 and ::1, and the host's own name on its own
+address or, as Debian has it, on 127.0.1.1.
