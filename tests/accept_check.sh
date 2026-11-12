@@ -28,6 +28,8 @@ A="$W/tigris-accept"
 ( cd "$W" && sh "$A" lin029f -m "fs.protected_symlinks is 7*" -r "pattern that will not match" ) >/dev/null || bad "accept with pattern"
 ( cd "$W" && sh "$A" lin021w ) >/dev/null 2>&1 && bad "accept without a reason was allowed" || ok "a reason is required"
 ( cd "$W" && sh "$A" lin021w -r x -u 1/2/2026 ) >/dev/null 2>&1 && bad "bad date accepted" || ok "the date must be YYYY-MM-DD"
+( cd "$W" && sh "$A" lin021w -r x -u 2026-99-99 ) >/dev/null 2>&1 && bad "month 99 accepted" || ok "a month and day no calendar has are refused"
+( cd "$W" && sh "$A" lin021w -r x -u 2099-02-30 ) >/dev/null 2>&1 && bad "30 February accepted" || ok "so is 30 February"
 [ `grep -vc '^#' "$W/tigris.accepted"` -eq 3 ] && ok "three entries in tigris.accepted" || bad "entries: `cat "$W/tigris.accepted"`"
 
 {

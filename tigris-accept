@@ -86,7 +86,17 @@ case "$mode" in
     case "$id" in *[!a-z0-9]*|"") echo "tigris-accept: '$id' does not look like a message id" >&2; exit 2 ;; esac
     case "$until" in
       -) ;;
-      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+        # a date the calendar has: the expiry is compared as a number, so
+        # 2026-99-99 would be accepted and outlive every real date of its year
+        md=${until#*-}
+        case "$md" in
+          02-3?|04-31|06-31|09-31|11-31) md= ;;
+          0[1-9]-0[1-9]|0[1-9]-[12][0-9]|0[1-9]-3[01]|1[0-2]-0[1-9]|1[0-2]-[12][0-9]|1[0-2]-3[01]) ;;
+          *) md= ;;
+        esac
+        [ -n "$md" ] || { echo "tigris-accept: '$until' is not a date (-u takes YYYY-MM-DD)" >&2; exit 2; }
+        ;;
       *) echo "tigris-accept: -u takes a date as YYYY-MM-DD" >&2; exit 2 ;;
     esac
     case "$reason$glob" in *"$tab"*) echo "tigris-accept: no tabs in the reason or the pattern" >&2; exit 2 ;; esac
