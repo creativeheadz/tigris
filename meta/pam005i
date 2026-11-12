@@ -1,0 +1,21 @@
+Id: pam005i
+Severity: INFO
+Category: accounts
+Check: check_pam
+Fix: Move to yescrypt (pam_unix's option and ENCRYPT_METHOD), or add rounds=65536 or more to pam_unix's password line and SHA_CRYPT_MIN_ROUNDS to /etc/login.defs.
+References: pam_unix(8); login.defs(5); crypt(5)
+Controls: CIS 5.2; NIST IA-5(1); ISO 5.17, 8.5; CE User access control
+
+New passwords are hashed with SHA-256 or SHA-512 at the C library's
+default of 5000 rounds, or fewer. The rounds are what makes each guess
+at a stolen hash expensive, and login.defs(5) calls 5000 "orders of
+magnitude too low for modern hardware". This is how RHEL and older
+Ubuntu releases ship, which is why it is an INFO and not a warning: the
+hash is sound, only cheap to try.
+
+pam_unix takes the number from rounds= on its password line.
+SHA_CRYPT_MIN_ROUNDS and SHA_CRYPT_MAX_ROUNDS in /etc/login.defs are
+for what reads that file itself (shadow's tools, a system without PAM),
+and are counted where pam_unix names no algorithm and follows
+ENCRYPT_METHOD. yescrypt, the default of current Debian, Ubuntu, Fedora
+and Arch, carries a cost of its own and needs no rounds.

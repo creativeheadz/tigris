@@ -15,8 +15,9 @@
 #
 #     Please see the file `COPYING' for the complete copyright notice.
 #
-# check_pam: does PAM check new passwords for quality, and lock an account
-#                 after repeated failed logins.
+# check_pam: does PAM check new passwords for quality, lock an account
+#                 after repeated failed logins, and hash new passwords
+#                 with something that holds.
 #
 # 10/07/2026 atrimbitas - Initial version. The stacks are the files in
 #                 /etc/pam.d, and those in /usr/lib/pam.d that /etc/pam.d
@@ -28,9 +29,15 @@
 #                 Tigris_Sysctl_Root prefixes /etc and /usr for the tests.
 # 10/07/2026 atrimbitas - Reads an offline root (--root): every file through
 #                 rootls and rootpaths, so its links resolve inside it.
+# 11/12/2026 atrimbitas - How new passwords are hashed: the algorithm
+#                 pam_unix's password line names, ENCRYPT_METHOD in
+#                 login.defs where it names none or there is no PAM. DES
+#                 and MD5 are pam004w; SHA-256 or SHA-512 left at 5000
+#                 rounds is pam005i.
 #
 # References:
-#   man 8 pam_pwquality, man 5 pwquality.conf, man 8 pam_faillock
+#   man 8 pam_pwquality, man 5 pwquality.conf, man 8 pam_faillock,
+#   man 8 pam_unix, man 5 login.defs, man 5 crypt
 #
 # Tigris: offline
 #
@@ -83,10 +90,112 @@ done
 
 haveallcmds AWK CAT GREP SED || exit 1
 
-[ -d "`rootfile /etc/pam.d`" ] || [ -d "`rootfile /usr/lib/pam.d`" ] || exit 0
+# ---- how new passwords are hashed
+#
+# pam_unix hashes a new password with the algorithm its password line
+# names (md5, bigcrypt, sha256, sha512, blowfish, gost_yescrypt,
+# yescrypt; the last one named counts), and with ENCRYPT_METHOD from
+# login.defs when the line names none (pam_unix(8)); login.defs(5) gives
+# DES as the default of that. shadow's own tools (group passwords, a
+# system without PAM) read ENCRYPT_METHOD themselves, MD5_CRYPT_ENAB
+# standing in for it where it is still used. DES and MD5 are the two
+# crypt(5) says no new hash should use. SHA-256 and SHA-512 run 5000
+# rounds unless told more (rounds= on the line; SHA_CRYPT_MIN_ROUNDS and
+# SHA_CRYPT_MAX_ROUNDS in login.defs for what reads it), which
+# login.defs(5) calls orders of magnitude too low: that is what RHEL and
+# older Ubuntu releases ship, so it is an INFO. yescrypt and bcrypt
+# carry a cost of their own.
+#
+# login.defs is /usr/etc/login.defs (openSUSE), then /etc/login.defs,
+# then /etc/login.defs.d/*.defs; the last line of a name counts.
+# Prints "method<TAB>rounds<TAB>read": the first two empty when not set,
+# the third 1 when there was a login.defs to read at all (with none,
+# what an unnamed algorithm comes to is nobody's to say).
+logindefs()
+{
+  { echo /usr/etc/login.defs; echo /etc/login.defs; rootls /etc/login.defs.d | $GREP '\.defs$'; } | rootcat 2>/dev/null | $AWK '
+    { sub(/#.*/, "") }
+    $1 == "ENCRYPT_METHOD" && NF >= 2 { method = toupper($2) }
+    $1 == "MD5_CRYPT_ENAB" && NF >= 2 { md5 = tolower($2) }
+    ($1 == "SHA_CRYPT_MIN_ROUNDS" || $1 == "SHA_CRYPT_MAX_ROUNDS") && $2 ~ /^[0-9]+$/ { if ($2 + 0 > rounds + 0) rounds = $2 }
+    END {
+      if (method == "" && md5 == "yes") method = "MD5_CRYPT_ENAB"
+      printf "%s\t%s\t%s\n", method, rounds, (NR > 0)
+    }'
+}
+
+# hashing PAM: the verdicts, one a line. PAM is Y when there are PAM
+# stacks, whose pam_unix password lines are on standard input as
+# "password pam_unix.so args".
+#   W<TAB>what           a hash no new password should get
+#   I<TAB>what           SHA-256 or SHA-512 at 5000 rounds or fewer
+hashing()
+{
+  defs=`logindefs`
+  DEFS=$defs PAM=$1 $AWK '
+    function weak(m) { return m == "DES" || m == "MD5" || m == "MD5_CRYPT_ENAB" }
+    function say(kind, what) { if (!((kind, what) in said)) { said[kind, what] = 1; print kind "\t" what } }
+    BEGIN {
+      split(ENVIRON["DEFS"], d, "\t")
+      dm = d[1]; dr = d[2]; dread = d[3]
+    }
+    $1 == "password" && $2 == "pam_unix.so" {
+      m = ""; r = ""; lines++
+      for (i = 3; i <= NF; i++) {
+        if ($i ~ /^(md5|bigcrypt|sha256|sha512|blowfish|gost_yescrypt|yescrypt)$/) m = $i
+        else if ($i ~ /^rounds=[0-9]+$/) r = substr($i, 8)
+      }
+      if (m == "md5") say("W", "MD5 (the md5 option of pam_unix in a password stack)")
+      else if (m == "bigcrypt") say("W", "DES (the bigcrypt option of pam_unix in a password stack)")
+      else if (m == "sha256" || m == "sha512") {
+        if (r == "") say("I", toupper(m) " at the C library\047s 5000 rounds (pam_unix names " m " and no rounds=)")
+        else if (r + 0 < 5000) say("I", toupper(m) " at " r " rounds (rounds= on the pam_unix line), fewer than the default 5000")
+      } else if (m == "") {
+        # the line names none: ENCRYPT_METHOD, whose default is DES
+        if (dm == "" && dread) say("W", "DES (pam_unix names no algorithm in a password stack and login.defs sets no ENCRYPT_METHOD, whose default that is)")
+        else if ((dm == "SHA256" || dm == "SHA512") && r == "" && dr == "")
+          say("I", dm " at the C library\047s 5000 rounds (ENCRYPT_METHOD in login.defs, which pam_unix follows; no rounds are set)")
+      }
+    }
+    END {
+      # what login.defs says outright, for whatever reads it
+      if (dm == "DES" || dm == "MD5") say("W", dm " (ENCRYPT_METHOD in login.defs)")
+      else if (dm == "MD5_CRYPT_ENAB") say("W", "MD5 (MD5_CRYPT_ENAB yes in login.defs, with no ENCRYPT_METHOD over it)")
+      else if (ENVIRON["PAM"] != "Y" && (dm == "SHA256" || dm == "SHA512") && dr == "")
+        say("I", dm " at the C library\047s 5000 rounds (ENCRYPT_METHOD in login.defs, with no SHA_CRYPT_MIN_ROUNDS)")
+    }'
+}
+
+report_hashing()
+{
+  nl='
+'
+  saveifs=$IFS; IFS=$nl
+  for v in $1
+  do
+    IFS=$saveifs
+    case "$v" in
+      "W	"*) message WARN pam004w "Hash new passwords with yescrypt, or SHA-512 where it is not there: the option on pam_unix's password line and ENCRYPT_METHOD in /etc/login.defs, both. Passwords already set keep their old hash until they are changed." "New passwords are hashed with ${v#W	}." ;;
+      "I	"*) message INFO pam005i "" "New passwords are hashed with ${v#I	}." ;;
+    esac
+  done
+  IFS=$saveifs
+}
+
+havepam=Y
+[ -d "`rootfile /etc/pam.d`" ] || [ -d "`rootfile /usr/lib/pam.d`" ] || havepam=
+if [ -z "$havepam" ]; then
+  # no PAM: what login.defs says outright is all there is to judge
+  verdicts=`hashing N < /dev/null`
+  [ -n "$verdicts" ] || exit 0
+  echo
+  echo "# Checking how new passwords are hashed..."
+  report_hashing "$verdicts"
+  exit 0
+fi
 
 echo
-echo "# Checking PAM's password quality and lockout..."
+echo "# Checking PAM's password quality, lockout and password hashing..."
 
 # The stacks: /etc/pam.d's, and /usr/lib/pam.d's where /etc/pam.d has no
 # file of that name; where each is on this host
@@ -130,5 +239,7 @@ fi
 
 lockout=`echo "$lines" | $AWK '$1 == "auth" && ($2 == "pam_faillock.so" || $2 == "pam_tally2.so") { print; exit }'`
 [ -z "$lockout" ] && message WARN pam003w "Use pam_faillock: 'authselect enable-feature with-faillock' on Fedora and RHEL; elsewhere, pam_faillock.so preauth and authfail lines around pam_unix in the auth stack (common-auth on Debian and Ubuntu), as pam_faillock(8) shows. Settings are in /etc/security/faillock.conf." "Accounts are not locked after repeated failed logins: no pam_faillock or pam_tally2 in an auth stack, so passwords can be guessed for as long as it takes."
+
+report_hashing "`echo "$lines" | hashing Y`"
 
 exit 0

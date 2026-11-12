@@ -1,0 +1,30 @@
+Id: pam004w
+Severity: WARN
+Category: accounts
+Check: check_pam
+Fix: Name yescrypt (or sha512) on pam_unix's password line and set ENCRYPT_METHOD to the same in /etc/login.defs; then have the affected passwords changed.
+References: pam_unix(8); login.defs(5); crypt(5)
+Controls: CIS 5.2; NIST IA-5(1); ISO 5.17, 8.5; CE User access control
+
+New passwords are hashed with DES or MD5. crypt(5) says neither should
+be used for new hashes: DES crypt keeps only the first eight characters
+of a password and has a 12-bit salt, MD5 crypt is fast enough that a
+stolen shadow file gives up ordinary passwords in hours on one graphics
+card. Whoever reads /etc/shadow once (a backup, a disk image, a bug that
+reads files as root) then has the passwords themselves.
+
+What decides the hash, as the finding says in brackets:
+
+- the algorithm pam_unix is told on its password line (md5, bigcrypt,
+  sha256, sha512, blowfish, gost_yescrypt, yescrypt), in
+  /etc/pam.d/common-password on Debian and Ubuntu and system-auth and
+  password-auth elsewhere;
+- ENCRYPT_METHOD in /etc/login.defs where that line names none, whose
+  own default is DES; it is also what shadow's tools use by themselves
+  (group passwords, chpasswd -c, a system without PAM);
+- MD5_CRYPT_ENAB yes, the old spelling, where nothing stands over it.
+
+Set both places to the same strong method: yescrypt where the C library
+has it (every current distribution), sha512 otherwise. A password keeps
+the hash it was set with, so the accounts whose hashes are old need
+their passwords changed; pass013w names them.
