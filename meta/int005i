@@ -1,0 +1,21 @@
+Id: int005i
+Severity: INFO
+Category: integrity
+Check: check_integrity
+Fix: Where changes to files should be noticed between audits, install and initialise a watcher: AIDE is packaged everywhere ('aide --init', then a daily 'aide --check').
+References: aide(1); CIS Benchmarks (Debian, RHEL), "Ensure AIDE is installed"; NIST SP 800-53 SI-7
+Controls: CIS 3.14; NIST SI-7; ISO 8.16
+
+No file-integrity watcher is configured: no AIDE, AFICK, Samhain,
+osquery, Tripwire, integrit, OSSEC or Wazuh. A watcher records what the
+system's files look like and reports what changed, which is how a
+replaced binary or an edited configuration is noticed when nothing else
+gives it away.
+
+Tigris covers part of this by itself: on each run it compares the files
+packages installed with what their packages say they should be (lin005f
+and its family). That is not the same thing. Files no package owns
+(local scripts, web applications, anything under /usr/local, /opt or
+/srv) are compared with nothing, and so is everything that changes and
+changes back between two runs. This is an INFO: many systems are
+rebuilt rather than watched, and for those the answer is their image.

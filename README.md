@@ -12,7 +12,7 @@
   <a href="COPYING"><img src="https://img.shields.io/badge/licence-GPL--2.0--or--later-52c7e8?style=flat-square&labelColor=0f1822" alt="Licence: GPL-2.0-or-later"></a>
   <img src="https://img.shields.io/badge/written%20in-POSIX%20sh%20%2B%20awk-4fd67f?style=flat-square&labelColor=0f1822" alt="Written in POSIX sh and awk">
   <br>
-  <img src="https://img.shields.io/badge/finding%20ids-625-e8833a?style=flat-square&labelColor=0f1822" alt="625 finding ids">
+  <img src="https://img.shields.io/badge/finding%20ids-628-e8833a?style=flat-square&labelColor=0f1822" alt="628 finding ids">
   <img src="https://img.shields.io/badge/categories-15-e8833a?style=flat-square&labelColor=0f1822" alt="15 categories">
   <img src="https://img.shields.io/badge/test%20suites-120-e8833a?style=flat-square&labelColor=0f1822" alt="120 test suites">
   <img src="https://img.shields.io/badge/CI-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20Rocky%20%C2%B7%20openSUSE%20%C2%B7%20Alpine%20%C2%B7%20Arch-c6d6e2?style=flat-square&labelColor=0f1822" alt="Tested on Debian, Ubuntu, Fedora, Rocky, openSUSE, Alpine and Arch">
@@ -84,7 +84,7 @@ as code: a test plants commands in an image to prove it.
 
 **A contract for machines.** Every run also writes JSON Lines with a
 versioned schema, a category and the compliance controls per finding,
-and `tigris explain ID` says what any of the 625 finding ids means and
+and `tigris explain ID` says what any of the 628 finding ids means and
 how to fix it.
 
 </td>
@@ -179,8 +179,8 @@ all into `doc/explanations.html`.
 | **logging** | 28 | Log files, auditd running with rules, logs kept across reboots, remote logging (rsyslog, syslog-ng, journal upload), process accounting |
 | **intrusion** | 26 | Rootkit traces, processes running deleted binaries, `.exrc` files, places intruders are known to use, whether an intrusion detection or prevention system is installed |
 | **boot** | 18 | Secure Boot (off, in setup mode, on), lockdown, single-user mode, systemd's debug shell left enabled, the boot loader's password, macOS launch daemons |
+| **integrity** | 17 | Signatures of system binaries, and AIDE, Tripwire or integrit when installed, and how they are configured: a database never built, AIDE with no configuration or hashing with MD5 or SHA-1 only, no watcher at all |
 | **cron** | 16 | `/etc/crontab`, `cron.d`, the `cron.daily` and other scripts, and users' crontabs: who can write them, whose they are, and what the jobs they hold run |
-| **integrity** | 14 | Signatures of system binaries, and AIDE, Tripwire or integrit when installed, and how they are configured |
 | **containers** | 12 | Who can use the Docker or Podman socket, the Docker API on TCP without TLS, privileged containers, host namespaces, the host's `/` mounted in one |
 | **firewall** | 7 | Incoming traffic denied unless something accepts it, IPv4 and IPv6, read from the kernel's ruleset (nft, iptables, ufw, firewalld), and the ports Docker publishes past it; pf and ipfw on the BSDs and macOS |
 

@@ -8,8 +8,9 @@
 # that cannot be known offline, and @@ifdef followed; Debian's
 # database_in, and one set in aide.conf.d through @@x_include; AFICK
 # with no database (its name takes extensions); Samhain and osquery
-# present; and an empty root, where no watcher is configured and
-# nothing is said. INFO
+# present; an empty root, where no watcher is configured (int005i);
+# the aide binary with no configuration; and what AIDE's rules hash
+# with: md5 and sha1 only, nothing, sha256, and its own R group. INFO
 # findings only show with Tigris_Show_INFO_Msgs=Y. Runs as a user
 # and as root; the fixtures read the same for both.
 #
@@ -132,8 +133,44 @@ has '--INFO-- [int003i] osquery is the file-integrity watcher in place.' "$W/out
 
 E=$W/empty; mkdir -p "$E/etc"
 run "$E" "$W/out"
-[ -s "$W/out" ] && { bad "empty"; cat "$W/out"; } ||
-  ok "no watcher configured: nothing said"
+has '--INFO-- [int005i] No file-integrity watcher is configured' "$W/out" && [ "`grep -c . "$W/out"`" = 1 ] &&
+  ok "no watcher of any kind: int005i, once" || { bad "empty"; cat "$W/out"; }
+mkdir -p "$E/etc/tripwire"; echo 'POLFILE=/etc/tripwire/tw.pol' > "$E/etc/tripwire/tw.cfg"
+run "$E" "$W/out"
+[ -s "$W/out" ] && { bad "tripwire"; cat "$W/out"; } ||
+  ok "Tripwire configured (its runner's to judge): nothing said here"
+
+# AIDE installed with no configuration
+N=$W/noconf; mkdir -p "$N/etc" "$N/usr/bin"
+printf '#!/bin/sh\n' > "$N/usr/bin/aide"; chmod 755 "$N/usr/bin/aide"
+run "$N" "$W/out"
+has '--WARN-- [int004w] AIDE is installed (/usr/bin/aide) and has no configuration: nothing is watched.' "$W/out" && ! grep -q 'int005i\|int003i' "$W/out" &&
+  ok "the aide binary with no aide.conf: int004w" || { bad "noconf"; cat "$W/out"; }
+
+# what the rules hash with
+hashroot() {  # hashroot NAME LINE...: an aide.conf of those lines, its database in place
+  H=$W/$1; shift; mkdir -p "$H/etc" "$H/var/lib/aide"; printf 'db' > "$H/var/lib/aide/aide.db"
+  { echo 'database_in=file:/var/lib/aide/aide.db'; printf '%s\n' "$@"; } > "$H/etc/aide.conf"
+}
+hashroot md5only 'report_url=file:/var/log/aide/sha256.log' 'Fast = p+i+n+u+g+s+m+c+md5' 'Logs = p+u+g+sha1' '/etc Fast' '/var/log/.* Logs' '!/var/log/journal'
+run "$H" "$W/out"
+has "--WARN-- [int006w] AIDE's rules (/etc/aide.conf) hash file contents with md5, sha1 only" "$W/out" &&
+  ok "rules with md5 and sha1 only: int006w names them (a log named sha256 is no hash)" || { bad "md5only"; cat "$W/out"; }
+hashroot nohash 'Perms = p+i+n+u+g+s+m+c' '/etc Perms' '=/boot p+u+g'
+run "$H" "$W/out"
+has "--WARN-- [int006w] AIDE's rules (/etc/aide.conf) name no checksum at all" "$W/out" &&
+  ok "rules that compare modes and times only: int006w" || { bad "nohash"; cat "$W/out"; }
+hashroot strongsum 'Checksums = sha256+sha512' 'OwnerMode = p+u+g+ftype' 'Full = OwnerMode+n+l+i+Checksums' '/etc Full' '/usr/bin Full+md5'
+run "$H" "$W/out"
+! grep -q 'int006w' "$W/out" && has '[int003i] AIDE' "$W/out" &&
+  ok "Debian's Checksums = sha256+sha512: no int006w, md5 beside it or not" || { bad "debian hashes"; cat "$W/out"; }
+hashroot builtin 'ALLXTRAHASHES = sha1+md5' 'EVERYTHING = R+ALLXTRAHASHES' '/etc EVERYTHING' '/bin R'
+run "$H" "$W/out"
+! grep -q 'int006w' "$W/out" &&
+  ok "rules built on R, whose hashes differ between AIDE's versions: not judged" || { bad "builtin group"; cat "$W/out"; }
+hashroot norules 'Fast = p+md5'
+run "$H" "$W/out"
+! grep -q 'int006w' "$W/out" && ok "a configuration with no rule: nothing to judge" || { bad "norules"; cat "$W/out"; }
 
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

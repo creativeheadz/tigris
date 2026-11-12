@@ -1,0 +1,20 @@
+Id: int004w
+Severity: WARN
+Category: integrity
+Check: check_integrity
+Fix: Give AIDE a configuration (/etc/aide/aide.conf or /etc/aide.conf), run 'aide --init' and put the database it writes in place; or remove the package.
+References: aide(1); aide.conf(5)
+Controls: NIST SI-7; ISO 8.16
+
+AIDE is installed and there is no configuration it would read
+(/etc/aide/aide.conf, /etc/aide.conf or /usr/local/etc/aide.conf).
+Someone put it there to watch the system's files, and it watches
+nothing: a run stops at the missing file, and whatever was meant to
+read its reports hears nothing either way. This is the state a
+half-finished hardening leaves behind, and the one that follows when a
+configuration is removed by whoever would rather not be seen.
+
+Write the configuration (the package ships an example), initialise the
+database with 'aide --init', move it to where database_in points, and
+schedule the check. If file integrity is watched by something else
+here, remove the package so the inventory is true.

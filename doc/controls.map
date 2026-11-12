@@ -228,6 +228,9 @@ id:ids001w                | 13.2               | SI-4, AC-7               | 8.16
 id:ids002w                | 13.3               | SI-4                     | 8.16                | -
 id:int001w                | -                  | SI-7                     | 8.16                | -
 id:int002w                | -                  | SI-7                     | 8.16                | -
+id:int004w                | -                  | SI-7                     | 8.16                | -
+id:int005i                | 3.14               | SI-7                     | 8.16                | -
+id:int006w                | -                  | SI-7                     | 8.16                | -
 id:prom001w               | -                  | SI-4                     | 8.16                | -
 id:inet001w               | 4.8, 3.10          | CM-7, SC-8               | 8.21, 5.14          | Secure configuration
 id:inet005f               | 4.8, 3.10          | CM-7, SC-8               | 8.21, 5.14          | Secure configuration

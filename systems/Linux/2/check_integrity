@@ -24,8 +24,9 @@
 #             keys and schedules no config file can prove. OSSEC and
 #             Wazuh stay in check_ids, which already names them. The
 #             runners (aide_run and friends) execute the watchers; this
-#             check only reads their configuration. No watcher
-#             configured is not a finding.
+#             check only reads their configuration. No watcher of
+#             any kind is said once, as an INFO (int005i): Tigris
+#             verifies packaged files itself, which is not a watcher.
 #
 # 10/09/2026 - Initial version. database=file: in aide.conf,
 #             database := in afick.conf (the database name takes
@@ -34,6 +35,10 @@
 #             name since 0.16), its @@define macros put in, its
 #             @@include and @@x_include files and directories read (as
 #             Debian's aide.conf.d); an empty database is none.
+# 11/12/2026 - AIDE installed with no configuration (int004w); its
+#             rules hashing with md5 or sha1 only, or with nothing
+#             (int006w); and no watcher of any kind, said once as an
+#             INFO (int005i).
 #
 # References:
 #   aide.conf(5)
@@ -79,7 +84,7 @@ done
 # elements are set.
 #
 [ "$Tigris_TESTMODE" = 'Y' ] && {
-  haveallcmds AWK CAT GREP || exit 1
+  haveallcmds AWK CAT GREP SED || exit 1
   haveallfiles BASEDIR WORKDIR || exit 1
 
   echo "--CONFIG-- [init003c] $0: Configuration ok..."
@@ -88,7 +93,7 @@ done
 
 #------------------------------------------------------------------------
 
-haveallcmds AWK CAT GREP || exit 1
+haveallcmds AWK CAT GREP SED || exit 1
 
 # existing_sys: the existing files among the arguments, one per line
 existing_sys()
@@ -221,6 +226,45 @@ aide_dbs()
     END { if (unknown) print "unknown" }'
 }
 
+# aide_hashes: from an AIDE configuration as aide_conf puts it together
+# (standard input), what its rules hash file contents with: "strong"
+# when a group definition or a rule names a hash that holds (sha256,
+# sha512 and their kin), "weak<TAB>NAMES" when only md5, sha1 and the
+# like are named, "none" when the rules name no hash at all (then a
+# file whose contents changed and whose size and times were put back
+# compares equal), and nothing when it cannot be said: no rules, or
+# one of them uses R or H, AIDE's own compound groups, whose hashes
+# differ between its versions.
+aide_hashes()
+{
+  $AWK '
+    function tokens(e,   n, i, w) {
+      n = split(e, w, /[ \t+-]+/)
+      for (i = 1; i <= n; i++) {
+        if (w[i] == "R" || w[i] == "H") unknown = 1
+        else if (w[i] ~ /^(sha256|sha512|sha512_256|sha3_256|sha3_512|stribog256|stribog512|whirlpool|rmd160|tiger)$/) strong = 1
+        else if (w[i] ~ /^(md5|sha1|crc32|crc32b|haval|gost)$/) { if (!(w[i] in weak)) { weak[w[i]] = 1; names = names (names == "" ? "" : ", ") w[i] } }
+      }
+    }
+    { line = $0; sub(/^[ \t]+/, "", line); sub(/[ \t]+$/, "", line) }
+    line == "" || line ~ /^#/ || line ~ /^@@/ { next }
+    # a rule: a path (or =path), then the groups; !path only leaves out
+    line ~ /^!/ { next }
+    line ~ /^=?\// {
+      e = line; sub(/^[^ \t]+[ \t]*/, "", e)
+      if (e != "") { rules++; tokens(e) }
+      next }
+    # a group definition: Name = expression (the options, database_in
+    # and the like, name no hash and add nothing)
+    line ~ /^[A-Za-z0-9_]+[ \t]*=/ { e = line; sub(/^[^=]*=/, "", e); tokens(e) }
+    END {
+      if (!rules || unknown) exit
+      if (strong) print "strong"
+      else if (names != "") print "weak\t" names
+      else print "none"
+    }'
+}
+
 # afick_db FILE: the database := target in an afick.conf
 afick_db()
 {
@@ -239,11 +283,27 @@ afick=`existing_sys /etc/afick.conf \`{ rootls /etc/afick; } 2>/dev/null | $GREP
 samhain=`existing_sys /etc/samhainrc /etc/samhain/samhainrc`
 osquery=`existing_sys /etc/osquery/osquery.conf`
 
-# No watcher configured: not a finding
-[ -z "$aide$afick$samhain$osquery" ] && exit 0
+# The watchers other checks own count as one in place: Tripwire and
+# integrit (their runners), OSSEC and Wazuh, whose syscheck is one
+# (check_ids names them)
+others=`existing_sys /etc/tripwire/tw.cfg /etc/tripwire/tw.pol /etc/integrit/integrit.conf /var/ossec/etc/ossec.conf`
+aidebin=`existing_sys /usr/bin/aide /usr/sbin/aide /usr/local/bin/aide /usr/local/sbin/aide | $SED 1q`
 
 echo
 echo "# Checking the file-integrity configuration..."
+
+# AIDE installed with no configuration it would read: it was put there
+# to watch the files and watches nothing
+[ -n "$aidebin" ] && [ -z "$aide" ] &&
+  message WARN int004w "Write its configuration (the package's example, or 'aide.conf' from its documentation) to /etc/aide/aide.conf or /etc/aide.conf, then 'aide --init' and put the database in place." "AIDE is installed ($aidebin) and has no configuration: nothing is watched."
+
+# No watcher at all: said once, as an INFO. Tigris verifies packaged
+# files itself on each run, which is not the same thing.
+if [ -z "$aide$afick$samhain$osquery$others$aidebin" ]; then
+  message INFO int005i "" "No file-integrity watcher is configured (AIDE, AFICK, Samhain, osquery, Tripwire, integrit, OSSEC or Wazuh). Tigris compares packaged files with their packages on each run; files no package owns, and what changes between runs, are watched by nothing."
+  exit 0
+fi
+[ -z "$aide$afick$samhain$osquery" ] && exit 0
 
 seen=$WORKDIR/integ.$$
 safe_temp $seen
@@ -275,6 +335,14 @@ EOF
       fi
     fi
   fi
+  # what the rules hash with: aide.conf(5) lists the hashes; md5 and
+  # sha1 no longer tell a crafted file from the real one
+  : > "$seen"
+  hashes=`aide_conf "$c" 0 | aide_hashes`
+  case "$hashes" in
+    weak*) message WARN int006w "Add sha256 or sha512 to the groups the rules use (as 'Checksums = sha256+sha512'), then rebuild the database with 'aide --init'." "AIDE's rules ($c) hash file contents with ${hashes#weak$TAB} only: a file replaced by one made to collide compares equal." ;;
+    none) message WARN int006w "Add sha256 or sha512 to the groups the rules use (as 'Checksums = sha256+sha512'), then rebuild the database with 'aide --init'." "AIDE's rules ($c) name no checksum at all: a file whose contents changed and whose size and times were put back compares equal." ;;
+  esac
   message INFO int003i "" "AIDE is the file-integrity watcher in place."
 done
 for c in $afick

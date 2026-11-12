@@ -1,0 +1,24 @@
+Id: int006w
+Severity: WARN
+Category: integrity
+Check: check_integrity
+Fix: Add sha256 or sha512 to the groups AIDE's rules use, then rebuild the database with 'aide --init'.
+References: aide.conf(5)
+Controls: NIST SI-7; ISO 8.16
+
+AIDE's rules hash file contents with md5 or sha1 only, or with no
+checksum at all. A watcher is there for the case where someone
+replaces a file on purpose, and that someone can make a file that
+collides under MD5 for the price of an hour's computing and under
+SHA-1 for the price of a rented cluster; with no checksum, a file whose
+contents changed and whose size and times were put back compares equal
+outright.
+
+aide.conf(5) lists the hashes AIDE can use. Name sha256 or sha512 in
+the groups the rules apply, as Debian's configuration does:
+
+    Checksums = sha256+sha512
+
+and rebuild the database, since the old one holds the old hashes only.
+Rules built on AIDE's own compound groups (R, H), whose hashes differ
+between its versions, are not judged.
