@@ -779,14 +779,13 @@ what scripts and cron see.
 
 Full functional parity, tracked in `doc/parity-matrix.md` against
 Lynis 3.1.8 (43 test groups, 477 real tests). The group-level count
-(27 groups covered, 14 strong, recounted 2026-10-16) was checked test
-by test on 2026-10-23 and found generous: of the 179 Lynis tests that
-report something on a platform Tigris supports, 37 were covered, 50
-in part and 96 not at all, and several checks the matrix relied on
-turned out never to fire (the single-user check on 64-bit hosts, the
-AIDE database check on any current aide.conf, Apache off by default,
-an NFS export to `*` taken for restricted). The matrix is being
-rewritten at test level; until it is, its group statuses are
+(27 groups covered, 14 strong) was checked test by test on
+2026-10-23 and found generous: of the 179 Lynis tests that report
+something on a platform Tigris supports, 37 were covered, 50 in part
+and 96 not at all, and several checks the matrix relied on turned out
+never to fire. Five rounds later (12 November 2026) it is 93 covered,
+46 in part and 44 not at all, counted in the matrix test by test with
+the finding id that answers each; its group grades stay as coarse
 upper bounds. New checks follow the standing rules: written from the
 upstream documentation of the thing being checked, each with a
 metadata file per finding id and a fixture suite, offline capable
@@ -835,7 +834,14 @@ Lynis test and per item of a list-walking test, is the basis).
   validators, login banners judged by default. Housekeeping counts
   (stopped containers, stale files in /tmp, old kernels, zombie
   processes), tool-presence suggestions and yum-only hosts are
-  left out on purpose and go into the matrix as exceptions.
+  left out on purpose and are in the matrix as exceptions.
+  Done so far (12 November): the modules check, the SELinux mode,
+  password hashing, /etc/hosts and the search list, and AIDE's
+  configuration and hashes; 10 Lynis tests moved, 93 covered fully,
+  46 in part, 44 not at all. Still open: time sources, the
+  validators, the package database, gpgcheck left out, banners,
+  umask, cupsd.conf, the Postfix banner, docker info, and the
+  FreeBSD and macOS items (pkg audit, fingerd and ftp-proxy).
 
 **Phase A: Linux parity** (done 2026-10-09, released in 3.7.0's
 tree; KDC server-side, DB2, Qmail/OpenSMTPD and FileVault-on-Linux
