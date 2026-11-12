@@ -7,7 +7,7 @@ is the reference point because it is the tool people compare against:
 everything Lynis checks on a platform Tigris supports, Tigris checks
 too, tracked group by group in `doc/parity-matrix.md`.
 
-*Last updated 10 November 2026.* `[x]` done, `[ ]` to do, `[~]` started.
+*Last updated 12 November 2026.* `[x]` done, `[ ]` to do, `[~]` started.
 Everything marked done is on `master`; "released" means tagged (the last
 tag is `version_4_1_0`).
 
@@ -763,19 +763,37 @@ Lynis test and per item of a list-walking test, is the basis).
   apt sources with no security suite (upd010w); OpenNTPD; Apache on
   by default; tiger and the portable checks running on FreeBSD and
   macOS at all; lin011f retired.
-- [ ] Round 2, depth on the core: the 13 sshd options not judged,
-  the sysctl keys judged loosely or not at all, mount options beyond
-  /tmp, /dev/shm and /var/tmp, uncommon protocols and filesystems
-  left loadable, home directory ownership and modes, telnet, rsh,
-  tftp and xinetd on Linux, systemd-coredump, SELinux mode mismatch.
-- [ ] Round 3, services: Apache TraceEnable, mod_evasive, reqtimeout
-  and ModSecurity; PHP allow_url_fopen, enable_dl, disable_functions
-  and drop-ins; Postfix VRFY and banner; Redis password and bind on
-  their own; PostgreSQL file modes; Squid Safe_ports and version;
-  MySQL empty root password where a client can be asked.
-- [ ] Round 4, FreeBSD and macOS: a sysctl check (31 keys), accounts
+- [x] Round 2, depth on the core (in 4.1.0): 18 of the 20 sshd
+  options, the sysctl keys judged loosely or not at all (31 of 44
+  exact), mount options beyond /tmp, /dev/shm and /var/tmp, home
+  directory ownership and modes, telnet, rsh, tftp and xinetd on
+  Linux, systemd-coredump, log rotation, process accounting,
+  accounts expired yet usable. Three items were left and open
+  round 5: uncommon protocols and filesystems left loadable, and
+  the SELinux mode mismatch.
+- [x] Round 3, services (in 4.1.0): Apache TraceEnable, mod_evasive,
+  reqtimeout and ModSecurity; PHP allow_url_fopen, enable_dl,
+  disable_functions and drop-ins; Postfix VRFY; Redis password and
+  bind on their own; PostgreSQL file modes; Squid Safe_ports and
+  version; MySQL empty root password where a client can be asked.
+- [x] Round 4, FreeBSD and macOS (in 4.1.0): a sysctl check (8 keys;
+  the rest of the 31 wait on evidence from real systems), accounts
   without a password, the console in /etc/ttys, time sync.
-- [ ] Rewrite `doc/parity-matrix.md` test by test from the inventory.
+- [x] `doc/parity-matrix.md` recounted test by test (in 4.1.0): 86
+  of the 179 reporting tests covered fully, 45 in part, 52 not at
+  all; 87 of 123 list items.
+- [~] Round 5, the remaining gaps that carry security value (started
+  12 November 2026). First what round 2 left: kernel modules for
+  uncommon protocols and filesystems left loadable (a new
+  check_modules), SELinux's running mode against its configured
+  one, the password hashing method and rounds. Then a redirected
+  localhost and the rest of /etc/hosts and resolv.conf, AIDE's
+  configuration and hashes, a package database in a broken state,
+  the quality of the time sources, the daemons' own configuration
+  validators, login banners judged by default. Housekeeping counts
+  (stopped containers, stale files in /tmp, old kernels, zombie
+  processes), tool-presence suggestions and yum-only hosts are
+  left out on purpose and go into the matrix as exceptions.
 
 **Phase A: Linux parity** (done 2026-10-09, released in 3.7.0's
 tree; KDC server-side, DB2, Qmail/OpenSMTPD and FileVault-on-Linux
