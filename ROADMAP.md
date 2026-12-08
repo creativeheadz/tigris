@@ -9,7 +9,7 @@ too, tracked group by group in `doc/parity-matrix.md`.
 
 *Last updated 8 December 2026.* `[x]` done, `[ ]` to do, `[~]` started.
 Everything marked done is on `master`; "released" means tagged (the last
-tag is `version_4_1_0`).
+tag is `version_4_2_0`).
 
 ## Contents
 
@@ -67,7 +67,7 @@ Settled, so they do not have to be argued again:
 
 ## Where things stand
 
-|                      | Tigris 4.1.0 (November 2026)                                    | Lynis 3.1.7 (June 2026)                  |
+|                      | Tigris 4.2.0 (December 2026)                                    | Lynis 3.1.7 (June 2026)                  |
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
@@ -148,6 +148,19 @@ fast the disks can be walked (a bare `find` over the same disks takes
    with 16,000 lines of dangling symlinks hides the few that matter.
 
 ## What has shipped
+
+**Released: 4.2.0 (8 December 2026).** Completes Lynis test-level
+parity round 5 (111 of 179 reporting tests fully covered, 43 in part,
+29 not at all — mostly deliberate exceptions): `check_modules`,
+`debug-shell.service`, SELinux runtime-vs-config mode, PAM password
+hashing, `/etc/hosts` and `resolv.conf` search lines, AIDE rules and
+watcher presence, time-source quality, live daemon configuration
+validators (`unbound-checkconf`, `named-checkconf`, `syslog-ng -s`,
+`postconf`), broken dpkg/apt state and omitted `gpgcheck`, login
+banners judged by default, default umask advisory, `cupsd.conf`
+permissions, Postfix OS-name banner, `docker info` warnings, FreeBSD
+local `pkg audit`, and macOS legacy `fingerd`/`ftp-proxy`. The full
+list is in `CHANGES`.
 
 **Released: 4.1.0 (10 November 2026).** The Lynis test-level parity
 rounds 1 to 4 (86 of 179 reporting tests fully covered, 45 in part,

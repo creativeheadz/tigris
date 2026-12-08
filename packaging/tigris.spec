@@ -4,7 +4,7 @@
 %define debug_package %{nil}
 
 Name:           tigris
-Version:        4.1.0
+Version:        4.2.0
 Release:        1%{?dist}
 Summary:        Security auditor for Linux, macOS and the BSDs, descended from TIGER
 License:        GPL-2.0-or-later
@@ -73,6 +73,13 @@ fi
 %{_mandir}/man8/tigris-accept.8*
 
 %changelog
+* Tue Dec 08 2026 Andrei Trimbitas <a.trimbitas@oldforge.tech> - 4.2.0-1
+- Tigris 4.2.0: Lynis test-level parity round 5 completed (111 of 179
+  fully covered, 43 in part, 29 not at all); check_modules, daemon
+  config validators, time-source quality, broken dpkg/apt state,
+  login banners by default, FreeBSD local pkg audit, macOS legacy
+  launchd services.
+
 * Tue Nov 10 2026 Andrei Trimbitas <a.trimbitas@oldforge.tech> - 4.1.0-1
 - Tigris 4.1.0: Lynis test-level parity rounds 1-4; SARIF/CSV export,
   scan identities, the filesystem fast path; signed release artefacts.

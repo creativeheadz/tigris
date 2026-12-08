@@ -1,6 +1,60 @@
 NOTE: To read changes made to the Debian package (since
 August 23rd 2001) see the changelog.Debian file
 
+Changes (v 4.2.0)
+--------------------
+
+4.2 completes Lynis test-level parity round 5: of the 179 Lynis
+tests that report a weakness, Tigris now covers 111 fully, 43 in
+part and 29 not at all (86/45/52 at 4.1.0; 37/50/96 in October).
+The remaining uncovered tests are predominantly the deliberate
+exceptions (housekeeping counts, tool-presence suggestions, retired
+legacy and live probing). 643 finding ids in 121 fixture suites.
+
+New and deepened checks:
+- check_modules (new): uncommon network protocol (DCCP, SCTP, RDS,
+  TIPC) and filesystem (cramfs, freevxfs, hfs, hfsplus, jffs2,
+  squashfs, udf) kernel modules left loadable (mod001i, mod002i) or
+  loaded despite modprobe.d disabling them (mod003w); offline-capable.
+- check_single: debug-shell.service enabled or pulled in by
+  systemd.debug_shell on the kernel command line (sum004f).
+- check_mac: SELinux running mode compared against /etc/selinux/config
+  (mac009w).
+- check_pam: password hashing algorithm and SHA-256/SHA-512 rounds
+  from pam_unix and login.defs (pam004w, pam005i).
+- check_dns: localhost mapped to a non-loopback address (dns009f),
+  split /etc/hosts entries (dns007w), multiple search/domain lines in
+  resolv.conf (dns010w), and live unbound-checkconf / named-checkconf
+  validators (dns011w).
+- check_integrity: AIDE installed with no config (int004w), weak or
+  missing hashes in AIDE rules (int006w), and no watcher installed
+  (int005i).
+- check_timesync: unreachable peers (time007w), no selected system
+  peer (time008w), high stratum >= 10 (time009w), and clock offset
+  >= 1s (time010w).
+- check_remotelog and check_mail: live syslog-ng -s (rlog004w) and
+  postconf -n (mail005w) validators, plus Postfix OS-name banners
+  (mail003i).
+- check_updates: broken/incomplete dpkg state and live apt-get -s
+  check (upd011w), plus omitted gpgcheck on enabled RPM repositories
+  when [main] does not turn it on (upd005w).
+- check_issue: enabled by default (Tigris_Check_ETCISSUE=Y) with
+  legal-banner and OS-disclosure checks (issue004i); template diffing
+  stays available via Tigris_Issue_Compare=Y.
+- check_umask: default 022/002 advisory (misc027i) and leading-zero
+  handling.
+- check_printers: cupsd.conf world-writable (print004w) and
+  world-readable (print005i).
+- check_containers: docker info WARNING lines (cont013w).
+- FreeBSD check_pkg: offline local pkg audit -q against
+  /var/db/pkg/vuln.xml (upd012f).
+- macOS check_launchd: enabled legacy fingerd / ftp-proxy (lch002w).
+
+Fixes:
+- tigris-accept rejects impossible calendar dates; rootglob keeps
+  directory names with blanks whole; privacy scan works in git
+  worktrees; local-ci skips binary/key files in sh -n.
+
 Changes (v 4.1.0)
 --------------------
 
@@ -1199,12 +1253,12 @@ Changes (v 3.2.1)
 	-check_apache
 	-check_devices (patch from Ryan Bradetich)
 	-check_exports
-	-check_finddeleted (patch from Nicolas François)
+	-check_finddeleted (patch from Nicolas FranÃ§ois)
 	-check_ftpusers
 	-check_group
 	-check_inetd
 	-check_known
-	-check_listeningprocs (patch from Nicolas François)
+	-check_listeningprocs (patch from Nicolas FranÃ§ois)
 	-check_netrc
 	-check_passwd
 	-check_path
@@ -1220,8 +1274,8 @@ Changes (v 3.2.1)
 	-crack_run
 	-tripwire_run
    (Linux) check_inittab, check_rcumask, deb_nopackfiles (patch provided
-   by  Nicolas François), check_accounts (thanks to  Nicolas François),
-   deb_checkmd5sums (improvements by Nicolas François)
+   by  Nicolas FranÃ§ois), check_accounts (thanks to  Nicolas FranÃ§ois),
+   deb_checkmd5sums (improvements by Nicolas FranÃ§ois)
 - Other check changes:
   - check_cron moved to check_crontabs
   - removed SunOS check_networkconfig in favour of the new check_ndd
@@ -1259,14 +1313,14 @@ Changes (v 3.2.1)
 - Added tigercron manpage.
 - Removed duplicated checks from cronrc
 - Improved variable checks in initdefs and applied patches from Ryan Bradetich
-  and  Nicolas François
+  and  Nicolas FranÃ§ois
 - Added some new configuration directives to site_sample
 - Included check_ssh in the checks run by Tiger
 - Fixed doc/accounts.txt
 - Fixed UUID definition in configuration files for most OS.
-- Fixed difflogs util with patch from Nicholas François and properly sort
+- Fixed difflogs util with patch from Nicholas FranÃ§ois and properly sort
   reports.
-- Fixed util/genmsgidx with patch from Nicholas François
+- Fixed util/genmsgidx with patch from Nicholas FranÃ§ois
 
 
 Changes (v 3.2) 
