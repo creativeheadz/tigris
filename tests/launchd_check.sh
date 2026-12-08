@@ -9,11 +9,11 @@
 # root; the fixtures read the same for both.
 #
 TIGER=${TIGER:-`cd "\`dirname \"$0\"\`/.." && pwd`}
+umask 022
 W=`mktemp -d`
 trap 'rm -rf "$W"' 0
 ( cd "$TIGER" && tar --exclude=.git --exclude=./log --exclude=./run -cf - . ) | ( cd "$W" && tar -xf - )
 mkdir -p "$W/run" "$W/log"
-umask 022
 fail=0
 ok()  { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
@@ -93,6 +93,36 @@ E=$W/emptyroot; mkdir -p "$E/etc"
 run "$E" "$W/out"
 empty "$W/out" &&
   ok "no launchd tree: silent" || { bad "empty noisy"; cat "$W/out"; }
+
+# Legacy macOS daemons: fingerd enabled (lch002w), ftp-proxy disabled (silent)
+L=$W/legacy; mkdir -p "$L/etc" "$L/System/Library/LaunchDaemons"
+cat > "$L/System/Library/LaunchDaemons/com.apple.fingerd.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.apple.fingerd</string>
+	<key>Disabled</key>
+	<false/>
+</dict>
+</plist>
+EOF
+cat > "$L/System/Library/LaunchDaemons/com.apple.ftp-proxy.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.apple.ftp-proxy</string>
+	<key>Disabled</key>
+	<true/>
+</dict>
+</plist>
+EOF
+chmod 644 "$L/System/Library/LaunchDaemons"/*.plist
+run "$L" "$W/out"
+has '--WARN-- [lch002w] Legacy service fingerd is enabled in launchd' "$W/out" &&
+  ! grep -q 'ftp-proxy' "$W/out" &&
+  ok "fingerd enabled (lch002w), ftp-proxy disabled (silent)" || { bad "legacy daemons"; cat "$W/out"; }
 
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

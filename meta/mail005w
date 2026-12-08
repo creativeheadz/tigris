@@ -1,0 +1,12 @@
+Id: mail005w
+Severity: WARN
+Category: services
+Check: check_mail
+Fix: Run 'postconf -n' and resolve every warning or error in /etc/postfix/main.cf.
+References: postconf(1); postconf(5)
+Controls: CIS 4.1, 4.8; NIST CM-6, CM-7; ISO 8.9; CE Secure configuration
+
+Postfix's own configuration check ('postconf -n') failed or reported
+warnings such as unused parameters, duplicate keys or syntax errors.
+A misspelled or overridden parameter in main.cf can silently disable
+TLS, relay restrictions or authentication rules.

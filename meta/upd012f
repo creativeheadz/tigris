@@ -1,0 +1,12 @@
+Id: upd012f
+Severity: FAIL
+Category: packages
+Check: check_pkg
+Fix: Run 'pkg upgrade' to update the vulnerable packages, then verify with 'pkg audit'.
+References: pkg-audit(8); pkg-upgrade(8)
+Controls: CIS 7.3, 7.4; NIST SI-2; ISO 8.8; CE Security update management
+
+Installed FreeBSD packages match known vulnerabilities in the local
+pkg audit database (/var/db/pkg/vuln.xml). Tigris runs 'pkg audit -q'
+without -F so it reads only the cached local database and never touches
+the network. Upgrade the named packages with 'pkg upgrade'.

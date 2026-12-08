@@ -227,5 +227,25 @@ run "$E" "$W/out"
 [ -s "$W/out" ] && { bad "empty"; cat "$W/out"; } ||
   ok "no mail config files: nothing said"
 
+# Postfix OS-name banner (mail003i) and postconf validator (mail005w)
+PO=$W/pfos; mkdir -p "$PO/etc/postfix"
+printf 'disable_vrfy_command = yes\nsmtpd_banner = $myhostname ESMTP (Ubuntu)\n' > "$PO/etc/postfix/main.cf"
+printf '#!/bin/sh\necho "postconf: warning: /etc/postfix/main.cf: unused parameter: foo=bar" >&2\nexit 0\n' > "$W/pc-warn"
+printf '#!/bin/sh\nexit 0\n' > "$W/pc-ok"
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Show_INFO_Msgs=Y"; echo "Tigris_Postconf_Cmd='sh $W/pc-warn'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W TIGRIS_ROOT="$PO" sh ./systems/Linux/2/check_mail ) 2>&1 |
+  awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
+  tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/pfos.out" || true
+has '--INFO-- [mail003i] Postfix advertises the operating system' "$W/pfos.out" &&
+  has '--WARN-- [mail005w] Postfix configuration check (postconf) reported problems' "$W/pfos.out" &&
+  ok "Postfix OS-name banner (mail003i) and postconf warning (mail005w)" || { bad "pfos/postconf"; cat "$W/pfos.out"; }
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Postconf_Cmd='sh $W/pc-ok'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W TIGRIS_ROOT="$PO" sh ./systems/Linux/2/check_mail ) 2>&1 |
+  awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
+  tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/pfos.out" || true
+! grep -q 'mail005w' "$W/pfos.out" && ok "postconf clean: no mail005w" || { bad "postconf ok"; cat "$W/pfos.out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

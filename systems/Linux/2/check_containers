@@ -176,6 +176,27 @@ echo "$engines" | $AWK '$1 == "dockerd" && $2 == 0 { found = 1 } END { exit !fou
   message INFO cont009i "" "dockerd runs as root (Docker's rootless mode runs it, and its containers, as an ordinary user)."
 
 #
+# docker info warnings (live daemon or test override)
+#
+infocmd=${Tigris_Docker_Info_Cmd:-}
+if [ -z "$infocmd" ] && [ -z "$TIGRIS_ROOT" ] && [ -z "$Tigris_Sysctl_Root" ] && [ -e "$root/run/docker.sock" ]; then
+  for d in /usr/bin /bin /usr/local/bin
+  do
+    [ -x "$d/docker" ] && { infocmd="$d/docker info"; break; }
+  done
+fi
+if [ -n "$infocmd" ]; then
+  tmo=
+  [ -n "$TIMEOUT" ] && tmo="$TIMEOUT -s KILL 5"
+  dwarns=`$tmo $infocmd 2>&1 | $SED -n 's/^[[:space:]]*WARNING:[[:space:]]*//p'`
+  if [ -n "$dwarns" ]; then
+    nw=`printf '%s\n' "$dwarns" | $GREP -c .`
+    firstw=`printf '%s\n' "$dwarns" | $SED -n 1p`
+    message WARN cont013w "Run 'docker info' and address the reported daemon warnings." "docker info reports $nw daemon warning(s)${firstw:+ (first: $firstw)}."
+  fi
+fi
+
+#
 # The running containers
 #
 cmd=${Tigris_Container_List_Cmd:-}

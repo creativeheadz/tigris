@@ -1,0 +1,13 @@
+Id: time007w
+Severity: WARN
+Category: services
+Check: check_timesync
+Fix: Check outbound UDP port 123 and replace dead time sources in chrony.conf or ntp.conf.
+References: chronyc(1); ntpq(1)
+Controls: CIS 8.4; NIST AU-8, SC-45; ISO 8.17
+
+One or more configured time sources have a reachability of zero: the
+daemon has received no valid response from them. Dead or blocked sources
+silently reduce redundancy until too few remain to outvote a bad clock.
+Check whether outbound UDP port 123 is blocked and replace unreachable
+servers in chrony.conf or ntp.conf.

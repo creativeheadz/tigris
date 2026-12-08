@@ -150,6 +150,13 @@ if [ -n "$cupsd" ]; then
   done
   [ -n "$browse" ] && message WARN print001w "Turn Browsing off in /etc/cups/cupsd.conf unless this host must find network printers by itself." "CUPS browses the network for printers: it believes every advertisement it hears, and print jobs go where the rogue printer says."
   [ -n "$netlisten" ] && message WARN print002w "Listen on localhost alone ('Listen localhost:631') unless the network must print through here, and keep the admin pages authenticated." "cupsd answers past localhost: its admin interface and the browse port face the network."
+  cupsd_mode=`$LS -lL "$cupsd" 2>/dev/null | $AWK '{ print $1 }'`
+  case "$cupsd_mode" in
+    ????????w?)
+      message WARN print004w "Tighten permissions on /etc/cups/cupsd.conf ('chmod 640 /etc/cups/cupsd.conf')." "/etc/cups/cupsd.conf is world-writable ($cupsd_mode): any local user can reconfigure CUPS." ;;
+    ???????r??)
+      message INFO print005i "Consider 'chmod 640 /etc/cups/cupsd.conf' (root:lp) so local users cannot read CUPS access policies." "/etc/cups/cupsd.conf is world-readable ($cupsd_mode): consider 0640." ;;
+  esac
 fi
 if [ -n "$printers" ] && [ -n "`uri_creds \"$printers\"`" ]; then
   world_readable "$printers" && message WARN print003w "Take /etc/cups/printers.conf out of the world's sight ('chown root:root /etc/cups/printers.conf'; chmod 600 /etc/cups/printers.conf), or take the passwords out of the device URIs." "A printer URI in /etc/cups/printers.conf carries a password, and anyone can read it."

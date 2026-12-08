@@ -167,8 +167,10 @@ id:cmp001i                | 4.8                | CM-7                     | 8.9 
 id:cmp002w                | 3.3, 4.1           | AC-3, CM-5               | 8.3, 8.9            | Secure configuration
 id:swd001w                | 3.3, 4.1           | AC-3, CM-5               | 8.3, 8.9            | Secure configuration
 id:lch001w                | 3.3, 4.1           | AC-3, CM-5               | 8.3, 8.9            | Secure configuration
+id:lch002w                | 4.8                | CM-7                     | 8.9                 | Secure configuration
 id:swd002w                | 7.3                | SI-2                     | 8.8                 | Security update management
 id:upd006w                | 7.3                | SI-2                     | 8.8                 | Security update management
+id:upd012f                | 7.3, 7.4           | SI-2                     | 8.8                 | Security update management
 id:ips001w                | 2.3                | SI-7                     | 8.19                | -
 
 # ---- certificates, keys and cryptography
@@ -217,6 +219,7 @@ id:dns007w                | 4.1                | CM-6                     | 8.9 
 id:dns008f                | 4.8                | SC-5, SC-7               | 8.20                | Firewalls
 id:dns009f                | 4.1                | CM-6, SC-20              | 8.9                 | Secure configuration
 id:dns010w                | 4.1                | CM-6                     | 8.9                 | -
+id:dns011w                | 4.1                | CM-6, SC-20              | 8.9                 | Secure configuration
 
 # ---- doas and disk encryption
 id:dos001w                | 5.4                | AC-6, IA-2               | 8.2, 8.5            | User access control
@@ -244,12 +247,14 @@ id:ngx012w                | 8.2                | AU-2, AU-12              | 8.15
 id:ngx013w                | 8.2                | AU-2, AU-12              | 8.15                | -
 id:rlog002i               | 8.9                | AU-9(2)                   | 8.15                | -
 id:rlog003w               | 8.2                | AU-2, AU-12              | 8.15                | -
+id:rlog004w               | 8.2, 8.9           | AU-4, AU-9               | 8.15                | -
 
 # ---- mail
 id:mail001w               | 3.10               | SC-8                     | 5.14, 8.24          | -
 id:mail002w               | 4.4, 4.8           | SC-7, CM-7               | 8.20, 8.21          | Firewalls
 id:mail003i               | 4.1                | CM-6                     | 8.9                 | Secure configuration
 id:mail004w               | 4.1                | CM-6                     | 8.9                 | Secure configuration
+id:mail005w               | 4.1, 4.8           | CM-6, CM-7               | 8.9                 | Secure configuration
 
 # ---- web servers
 id:ngx001w                | 4.1                | CM-6                     | 8.9                 | Secure configuration
@@ -272,6 +277,8 @@ id:php006i                | 4.1                | CM-6                     | 8.9 
 id:print001w              | 4.8                | CM-7, SC-7               | 8.21                | Secure configuration
 id:print002w              | 4.4                | SC-7                     | 8.20                | Firewalls
 id:print003w              | 3.3, 5.2           | AC-3, IA-5(7)            | 5.17, 8.3           | User access control
+id:print004w              | 3.3, 4.1           | AC-3, CM-6               | 8.3, 8.9            | Secure configuration
+id:print005i              | 3.3, 4.1           | AC-3, CM-6               | 8.3, 8.9            | Secure configuration
 
 # ---- SNMP, LDAP and proxies
 id:snmp001w               | 4.8, 5.2           | IA-5(7), SC-7            | 5.17, 8.20          | User access control

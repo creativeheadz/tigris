@@ -96,4 +96,17 @@ if [ "$n" -gt 0 ]; then
   message WARN upd006w "Read 'pkg updating' and upgrade what it names ('pkg upgrade'): some entries are security, and it does not say which." "$n package update notices touch installed packages: until someone reads them, an update with a security entry in it waits."
 fi
 
+# pkg audit without -F reads the local vulnerability database
+# (/var/db/pkg/vuln.xml) without touching the network.
+acmd=${Tigris_Pkg_Audit_Cmd:-}
+[ -z "$acmd" ] && [ -f /var/db/pkg/vuln.xml ] && acmd="$pkg audit -q"
+if [ -n "$acmd" ]; then
+  vulns=`$acmd 2>/dev/null | $AWK 'NF { print }'`
+  if [ -n "$vulns" ]; then
+    nv=`printf '%s\n' "$vulns" | $AWK 'END { print NR }'`
+    vlist=`printf '%s\n' "$vulns" | $AWK '{ if (NR <= 10) printf "%s%s", (NR > 1 ? ", " : ""), $0 } END { if (NR > 10) printf " and %d more", NR - 10 }'`
+    message FAIL upd012f "Upgrade the vulnerable packages ('pkg upgrade') and run 'pkg audit' to verify." "$nv installed packages have known vulnerabilities in the local pkg audit database: $vlist."
+  fi
+fi
+
 exit 0

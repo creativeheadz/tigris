@@ -269,5 +269,52 @@ procs ctr; : > "$W/ctr/.dockerenv"
 go ctr tdc-yes chrony-ok sources-ok ntpq-ok
 [ "`count .`" = 0 ] && ok "a container: nothing said" || { bad "container"; cat "$W/out"; }
 
+# Source quality: unreachable peers (time007w), no selected peer (time008w),
+# high stratum (time009w), large clock offset (time010w)
+cat > "$W/sources-nosel" <<'EOF'
+#!/bin/sh
+cat <<EOT
+MS Name/IP address         Stratum Poll Reach LastRx Last sample
+===============================================================================
+^- 192.0.2.10                    2   6   377    21    +15us[ +30us] +/-  123us
+^+ 192.0.2.11                    2   6   377    20    -10us[ -25us] +/-  110us
+^+ 192.0.2.12                    3   6   377    19    +40us[ +55us] +/-  200us
+^? 192.0.2.15                    0   6     0     -       +0ns[   +0ns] +/-    0ns
+EOT
+EOF
+cat > "$W/chrony-bad" <<'EOF'
+#!/bin/sh
+cat <<EOT
+Reference ID    : 7F7F0101 (LOCAL(0))
+Stratum         : 12
+Ref time (UTC)  : Wed Oct 07 13:02:11 2026
+System time     : 2.345000 seconds slow of NTP time
+Leap status     : Normal
+EOT
+EOF
+cat > "$W/ntpq-bad" <<'EOF'
+#!/bin/sh
+cat <<EOT
+     remote           refid      st t when poll reach   delay   offset  jitter
+==============================================================================
+*192.0.2.20     .LOCL.          11 u   45   64  377    0.123  +1540.2   0.012
++192.0.2.21     192.0.2.1        2 u   44   64  377    0.234    0.011   0.020
++192.0.2.22     192.0.2.1        2 u   43   64  377    0.198   -0.008   0.015
+ 192.0.2.25     .INIT.          16 u    -   64    0    0.000    0.000   0.000
+EOT
+EOF
+go chr tdc-no chrony-bad sources-nosel ntpq-ok
+has '--WARN-- [time007w] chronyd cannot reach configured time sources (reach 0): 192.0.2.15.' &&
+  has '--WARN-- [time008w] chronyd has answering time sources, but none is selected as the system peer.' &&
+  has '--WARN-- [time009w] chronyd is synchronised at stratum 12:' &&
+  has '--WARN-- [time010w] chronyd reports a large clock offset (2.345000 s):' &&
+  ok "chronyd quality: unreachable (time007w), no selected peer (time008w), high stratum (time009w), large offset (time010w)" || { bad "chrony quality"; cat "$W/out"; }
+go ntp tdc-yes chrony-ok sources-ok ntpq-bad
+has '--WARN-- [time007w] ntpd cannot reach configured time sources (reach 0): 192.0.2.25.' &&
+  has '--WARN-- [time009w] ntpd is synchronised at stratum 12:' &&
+  has '--WARN-- [time010w] ntpd reports a large clock offset (+1540.2 ms):' &&
+  [ "`count time008w`" = 0 ] &&
+  ok "ntpd quality: unreachable (time007w), high stratum (time009w), large offset (time010w)" || { bad "ntpd quality"; cat "$W/out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

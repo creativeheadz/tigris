@@ -1,0 +1,11 @@
+Id: rlog004w
+Severity: WARN
+Category: logging
+Check: check_remotelog
+Fix: Fix the syntax error and verify with 'syslog-ng -s' before reloading syslog-ng.
+References: syslog-ng(8); syslog-ng.conf(5)
+Controls: CIS 8.2, 8.9; NIST AU-4, AU-9; ISO 8.15
+
+syslog-ng's own configuration check ('syslog-ng -s') exited non-zero.
+A broken syslog-ng configuration may stop log collection or remote
+forwarding on the next reload or reboot.

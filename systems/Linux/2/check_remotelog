@@ -301,6 +301,19 @@ fi
 if [ -f "`rootfile /etc/syslog-ng/syslog-ng.conf`" ]; then
   have_syslog="$have_syslog syslog-ng"
   expand_ng /etc/syslog-ng/syslog-ng.conf 0 | ng_targets >> $found
+  ngcmd=${Tigris_SyslogNG_Check_Cmd:-}
+  if [ -z "$ngcmd" ] && [ -z "$TIGRIS_ROOT" ] && [ -z "$Tigris_Sysctl_Root" ]; then
+    for __d in /usr/sbin /sbin /usr/bin /bin
+    do
+      [ -x "$__d/syslog-ng" ] && { ngcmd="$__d/syslog-ng -s"; break; }
+    done
+  fi
+  if [ -n "$ngcmd" ]; then
+    ngerr=`$ngcmd 2>&1` || {
+      ngfirst=`printf '%s\n' "$ngerr" | $GREP . | $SED -n 1p`
+      message WARN rlog004w "Fix the error and re-run 'syslog-ng -s' before reloading syslog-ng." "syslog-ng's configuration fails syntax check${ngfirst:+ ($ngfirst)}: a reload or reboot may leave logging down."
+    }
+  fi
 fi
 
 # the classic syslogd (sysklogd, inetutils): @host in /etc/syslog.conf

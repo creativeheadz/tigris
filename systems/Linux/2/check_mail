@@ -203,9 +203,31 @@ do
     if [ -z "$bannerset" ]; then
       message INFO mail003i "" "Postfix advertises its version: the default smtpd_banner carries \$mail_version. Set a banner of your own naming nothing."
     else
-      case "$banner" in *mail_version*|*[0-9]*.[0-9]*) message INFO mail003i "" "Postfix advertises its version (smtpd_banner in $c). Set a banner naming nothing." ;; esac
+      banner_lc=`printf '%s' "$banner" | tr 'A-Z' 'a-z'`
+      case "$banner_lc" in
+        *mail_version*|*[0-9]*.[0-9]*)
+          message INFO mail003i "" "Postfix advertises its version (smtpd_banner in $c). Set a banner naming nothing." ;;
+        *ubuntu*|*debian*|*linux*|*"red hat"*|*redhat*|*centos*|*rocky*|*alma*|*fedora*|*alpine*|*suse*|*freebsd*|*gnu*)
+          message INFO mail003i "" "Postfix advertises the operating system (smtpd_banner in $c). Set a banner naming nothing." ;;
+      esac
     fi
   }
+  pcmd=${Tigris_Postconf_Cmd:-}
+  if [ -z "$pcmd" ] && [ -z "$TIGRIS_ROOT" ] && [ -z "$Tigris_Sysctl_Root" ]; then
+    for __d in /usr/sbin /sbin /usr/bin /bin
+    do
+      [ -x "$__d/postconf" ] && { pcmd="$__d/postconf -n"; break; }
+    done
+  fi
+  if [ -n "$pcmd" ]; then
+    perr=`$pcmd >/dev/null 2>&1`
+    prc=$?
+    pwarn=`$pcmd 2>&1 >/dev/null | $GREP -i -E '(warning|fatal|error):' | $SED -n 1p`
+    if [ "$prc" -ne 0 ] || [ -n "$pwarn" ]; then
+      [ -z "$pwarn" ] && pwarn=`printf '%s\n' "$perr" | $GREP . | $SED -n 1p`
+      message WARN mail005w "Run 'postconf -n' and fix the reported errors or warnings in $c." "Postfix configuration check (postconf) reported problems${pwarn:+ ($pwarn)}: unused, overridden or invalid parameters can silently disable security settings."
+    fi
+  fi
 done
 
 # Exim: the generated config where it exists, else the conf.d

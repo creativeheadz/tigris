@@ -374,4 +374,35 @@ do
   done
 done
 
+# Daemon configuration validators (live system only: host binaries must
+# not parse untrusted files from an offline --root image).
+dns_findtool()
+{
+  for __d in /usr/sbin /sbin /usr/bin /bin
+  do
+    [ -x "$__d/$1" ] && { echo "$__d/$1"; return 0; }
+  done
+  return 1
+}
+if [ -f "`rootfile /etc/unbound/unbound.conf`" ]; then
+  ucmd=${Tigris_Unbound_Check_Cmd:-}
+  [ -z "$ucmd" ] && [ -z "$TIGRIS_ROOT" ] && [ -z "$Tigris_Sysctl_Root" ] && ucmd=`dns_findtool unbound-checkconf`
+  if [ -n "$ucmd" ]; then
+    uerr=`$ucmd 2>&1` || {
+      ufirst=`printf '%s\n' "$uerr" | $GREP . | $SED -n 1p`
+      message WARN dns011w "Fix the error and re-run 'unbound-checkconf' before reloading unbound." "Unbound's configuration fails unbound-checkconf${ufirst:+ ($ufirst)}: a reload or reboot will leave the resolver down or running stale rules."
+    }
+  fi
+fi
+if [ -f "`rootfile /etc/bind/named.conf`" ] || [ -f "`rootfile /etc/named.conf`" ]; then
+  ncmd=${Tigris_Named_Check_Cmd:-}
+  [ -z "$ncmd" ] && [ -z "$TIGRIS_ROOT" ] && [ -z "$Tigris_Sysctl_Root" ] && ncmd=`dns_findtool named-checkconf`
+  if [ -n "$ncmd" ]; then
+    nerr=`$ncmd 2>&1` || {
+      nfirst=`printf '%s\n' "$nerr" | $GREP . | $SED -n 1p`
+      message WARN dns011w "Fix the error and re-run 'named-checkconf' before reloading named." "BIND's configuration fails named-checkconf${nfirst:+ ($nfirst)}: a reload or reboot will leave the resolver down or running stale rules."
+    }
+  fi
+fi
+
 exit 0

@@ -105,5 +105,22 @@ else
   [ "`count cont012w`" = 2 ] && ok "user-owned config still reported: cont012w" || { bad "user owned"; cat "$W/out"; }
 fi
 
+# docker info warnings (cont013w)
+printf '#!/bin/sh\necho "Server Version: 27.5.1"\necho "WARNING: No swap limit support" >&2\n' > "$W/dinfo-warn"
+printf '#!/bin/sh\necho "Server Version: 27.5.1"\n' > "$W/dinfo-ok"
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Sysctl_Root='$r'"; echo "Tigris_Container_List_Cmd='sh $W/list'"; echo "Tigris_Docker_Info_Cmd='sh $W/dinfo-warn'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_containers ) 2>&1 |
+  awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
+  tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/out"
+has '--WARN-- [cont013w] docker info reports 1 daemon warning(s) (first: No swap limit support).' &&
+  ok "docker info warnings: cont013w" || { bad "docker info warn"; cat "$W/out"; }
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Sysctl_Root='$r'"; echo "Tigris_Container_List_Cmd='sh $W/list'"; echo "Tigris_Docker_Info_Cmd='sh $W/dinfo-ok'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_containers ) 2>&1 |
+  awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
+  tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/out"
+[ "`count cont013w`" = 0 ] && ok "docker info clean: no cont013w" || { bad "docker info ok"; cat "$W/out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

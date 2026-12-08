@@ -138,8 +138,14 @@ PAMSESSION=`__here /etc/pam.d/common-session`
 if [ -z "$GLOBALUMASK" ]; then
 	message WARN misc026w "" "There is no default umask settings for user login shells in $GLOBALFILE"
 else
-    [ "$GLOBALUMASK" != "002" -a "$GLOBALUMASK" != "022" -a "$GLOBALUMASK" != "027" -a "$GLOBALUMASK" != "077" ] && 
-        message FAIL misc022f '' "The default umask setting in $GLOBALFILE for users is insecure ($GLOBALUMASK)"
+    NORMUMASK=`echo "$GLOBALUMASK" | $SED 's/^0\([0-7][0-7][0-7]\)$/\1/'`
+    case "$NORMUMASK" in
+      027|077) ;;
+      002|022)
+        message INFO misc027i "Set 'UMASK 027' (or 077) in $GLOBALFILE if users do not need newly created files to be world-readable." "The default umask in $GLOBALFILE is $GLOBALUMASK: newly created files are world-readable (consider 027 or 077)." ;;
+      *)
+        message FAIL misc022f '' "The default umask setting in $GLOBALFILE for users is insecure ($GLOBALUMASK)" ;;
+    esac
 fi
 
 check_umask()

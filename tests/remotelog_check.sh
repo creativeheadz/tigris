@@ -113,5 +113,18 @@ printf '*.* /var/log/messages\n' > "$C/etc/rsyslog.conf"
 grep -F -q '[rlog002i] No remote logging is configured: rsyslog keeps every log on this host.' "$W/classic.out" &&
   ok "a syslog.conf with no syslogd to read it: not read" || { bad "classic leftover"; cat "$W/classic.out"; }
 
+# syslog-ng -s validator (rlog004w)
+printf '#!/bin/sh\necho "Error parsing main, syntax error at line 3" >&2\nexit 1\n' > "$W/ng-bad"
+printf '#!/bin/sh\nexit 0\n' > "$W/ng-ok"
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Sysctl_Root='$M'"; echo "Tigris_SyslogNG_Check_Cmd='sh $W/ng-bad'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_remotelog ) 2>&1 | join > "$W/ng.out"
+grep -F -q "[rlog004w] syslog-ng's configuration fails syntax check" "$W/ng.out" &&
+  ok "syslog-ng -s failure: rlog004w" || { bad "syslog-ng bad"; cat "$W/ng.out"; }
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Sysctl_Root='$M'"; echo "Tigris_SyslogNG_Check_Cmd='sh $W/ng-ok'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_remotelog ) 2>&1 | join > "$W/ng.out"
+! grep -q 'rlog004w' "$W/ng.out" && ok "syslog-ng -s clean: no rlog004w" || { bad "syslog-ng ok"; cat "$W/ng.out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

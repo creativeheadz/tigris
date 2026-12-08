@@ -103,6 +103,8 @@ json3=`ls -t "$W"/log/*.jsonl 2>/dev/null | head -1`
 [ -n "$json3" ] && [ "$json3" != "$json2" ] || { echo "FAIL no third report:"; cat "$W/out3"; exit 1; }
 grep -q '"id":"misc021w".*There is no umask definition for the bash shell' "$json3" &&
   ok "bash installed, no umask, no pam_umask: misc021w" || bad "misc021w bash"
+grep -q '"id":"misc027i".*The default umask in /etc/login.defs is 022' "$json3" &&
+  ok "default umask 022 in login.defs: misc027i" || bad "misc027i"
 grep -q '"id":"misc017f".*The umask setting in /etc/init.d/rc for the init scripts is insecure' "$json3" &&
   ok "an insecure umask in the root's /etc/init.d/rc: misc017f" || bad "misc017f"
 grep '"type":"finding"' "$json3" | grep -q "$P" && bad "a finding names the third root's directory on this host" ||

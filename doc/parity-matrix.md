@@ -12,7 +12,7 @@ master has not moved since 2026-09-16, before the 23-Oct-2026
 inventory, so both recounts read the same upstream tree: every one
 of the 43 per-file registration counts matches. Recounted test by
 test 2026-11-10 after the roadmap's rounds 1-4, and carried forward
-on 2026-11-12 for what round 5 has done so far; the rows name the
+on 2026-11-12 and 2026-12-08 as round 5 completed; the rows name the
 new finding ids, the Counts section the new verdicts. Refresh by
 re-running the inventory and updating the counts below.
 
@@ -20,20 +20,20 @@ re-running the inventory and updating the counts below.
 
 | Lynis group | Tests | Tigris cover |
 |---|---|---|
-| banners | 5 | check_issue (unchanged: off by default, site template; see overstatements) |
+| banners | 5 | check_issue (on by default: legal-banner and OS-disclosure check issue004i for /etc/issue and /etc/issue.net; opt-in template diff via Tigris_Issue_Compare=Y) |
 | dns | 1 | check_dns |
 | file_permissions | 1 | check_perms (the Lynis profile files it names fully, incl. both grub.cfg paths and user.cfg since round 1; the rest for write bits; Linux only) |
 | homedirs | 6 | check_accounts (acc026w/027w/028w: 750 or stricter, the account's own by uid, a plain history file), check_path |
 | kernel_hardening | 1 | check_sysctl (31 of the 44 Linux keys exact: sysrq as a mask, loose rp_filter, proxy ARP, multicast routing, ctrl-alt-del, tcp_timestamps, bpf_jit_harden, ldisc_autoload; sysrq and source-route effectiveness differ from the profile on kernel-doc grounds), check_sysctl on FreeBSD/macOS (sctl001w-006w: 8 keys, 3 of the profile's) |
 | ssh | 5 | check_ssh (sshd -T; 18 of 20 options: forwarding, tunnels, client-alive probes, StrictModes, MaxSessions, DEBUG logging, UseDNS, PrintLastLog, FingerprintHash added; Port and TCPKeepAlive deliberately not judged) |
 | filesystems | 23 | fstab/crypttab, mount options (stor001w/002i/003i and stor017w/018i/019i: every Lynis mount judged, 25 of 26 flags; /boot noexec deliberate; /home, /var and /tmp separateness), the sticky bit (fsys008f), scan, check_storage (stor011i LVM, stor012w ACLs, stor013w locate db incl. plocate, each against its own group), check_modules (mod002i: cramfs, freevxfs, hfs, hfsplus, jffs2, squashfs, udf left loadable; mod003w loaded past modprobe.d; FILE-6430 full) |
-| time | 17 | check_ntp, check_timesync (time005w/006w sources and falsetickers, stratum in time003i; OpenNTPD told apart and asked with ntpctl; FreeBSD ntpd/OpenNTPD/chronyd and macOS timed/sntp judged, time001w/002w/004w/005w/006w reused) |
+| time | 17 | check_ntp, check_timesync (time005w/006w sources and falsetickers, time007w unreachable peers, time008w no selected peer, time009w high stratum, time010w large offset, stratum in time003i; OpenNTPD told apart and asked with ntpctl; FreeBSD ntpd/OpenNTPD/chronyd and macOS timed/sntp judged, time001w/002w/004w/005w/006w reused) |
 | webservers | 18 | check_apache (apa007i/008w/009w/010w modules, proxy, Dav, status; apa012w TraceEnable, apa013w/014w/015w evasive, reqtimeout-or-qos, security), check_nginx (incl. ngx013w error_log debug), check_certs; remaining: 6710/6712/6714 partial (prefer-server-ciphers, add-HTTPS, missing-log-file edges) |
 | crypto | 8 | check_crypto (cry001w/002w/003i), check_certs (expiry), check_storage (LUKS, swap), check_filevault |
 | databases | 16 | check_databases (MySQL/MariaDB + dbs017f empty-root probe, PostgreSQL + dbs021w conf modes, Redis + dbs018w/019w/020i password/bind/CONFIG-rename, MongoDB dbs011f/012w/013w/014f, Oracle dbs015w/016w; DB2 not coverable offline); remaining: 1820 partial (--auth on the command line), 1828 partial (drop-in modes), 1882 partial (passwordless-conf modes) |
 | file_integrity | 18 | check_integrity (int001w/002w/003i AIDE/AFICK; the database AIDE reads: database_in, macros, includes; empty counts as none; watcher inventory; int004w AIDE with no configuration, int006w rules hashing with md5/sha1 or nothing, int005i no watcher at all), aide/tripwire runners; remaining: 4315 partial (aide's own config check is not run), 4402 partial (rules built on AIDE's R and H groups not judged) |
 | mac_frameworks | 8 | check_mac (AppArmor, SELinux, TOMOYO mac007w/008i, PaX mac005w/006i; mac009w SELinux running in another mode than configured, MACF-6234 full) |
-| mail_messaging | 11 | check_mail (mail001w/002w/003i + mail004w VRFY; Exim, Postfix, Dovecot, Qmail, OpenSMTPD); remaining: 8818 partial (OS-name banners missed), 8817 none (needs live postconf) |
+| mail_messaging | 11 | check_mail (mail001w/002w/003i + mail004w VRFY + mail005w postconf validator; Postfix OS-name banner in mail003i; Exim, Postfix, Dovecot, Qmail, OpenSMTPD) |
 | malware | 11 | check_antivirus (avir001w/002i ClamAV), check_rootkit, chkrootkit, rkhunter |
 | storage_nfs | 8 | check_exports (an export to `*`, to no host, or with no client is an export to everyone; exports.d read), check_nfsd (nfs015w/016i) |
 | usb | 3 | check_storage (USB storage, USBGuard stor014i/015w/016w, uas, authorized_default) |
@@ -41,7 +41,7 @@ re-running the inventory and updating the counts below.
 | kerberos | 6 | check_kerberos (krb001w/002i/003w, client side; KDC server-side out of scope) |
 | ldap | 2 | check_ldap (ldap001w/002w) |
 | php | 9 | check_php (php001w/002i/003i + php004w/005w/006i allow_url_fopen, enable_dl, disable_functions noted; all SAPIs; conf.d drop-ins read, effective value judged); remaining: 2376 partial (bare-php.ini edge), 2382 none (FPM listen; Display-only signal), 2368 exception (PHP 5.3 and older) |
-| printers_spoolers | 9 | check_printers (print001w/002w/003w; printcap retired) |
+| printers_spoolers | 9 | check_printers (print001w/002w/003w + print004w/005i cupsd.conf mode; printcap retired) |
 | snmp | 3 | check_snmp (snmp001w/002i/003i) |
 | squid | 11 | check_squid (squid001w/002w/003w + squid004w Safe_ports, squid005i version note, squid006w loose modes); remaining: 3630 none ([T]-marked reply_body_max_size) |
 | storage | 1 | check_storage (stor010w FireWire) |
@@ -54,16 +54,16 @@ re-running the inventory and updating the counts below.
 |---|---|---|---|
 | authentication | 36 | accounts, passwd, group, pam, sudo, neverlogin, umask; login.defs ageing on every distribution (pass023i/024w); DES, md5crypt, sha1crypt, sunmd5, nt, bsdicrypt and unknown hashes (pass013w); expired-yet-usable accounts (pass025w); the FreeBSD and macOS legs run (9204/9208/9222/9226 full, 9212/9218 full; 9283's FreeBSD leg proven, macOS moot, verdict unchanged) | DONE 2026-10-09: check_doas (dos001w/002i/003w; nopass rules, conf writable past root; macOS phase, BSD port later); DONE 2026-10-09: macOS check_passwd/check_group shadows (dscl/dslocal, pass001w/002w/014w/015w/017w + grp001w/002w reused; hashes and grpck cut); DONE 2026-11-12: the hashing method and rounds of new passwords (check_pam pam004w/005i: pam_unix's option, ENCRYPT_METHOD and SHA_CRYPT rounds where it follows login.defs or there is no PAM; 9230 full); 9229 stays partial (the rounds of hashes already in shadow are not read); 9282/9284 none (no-expiry-set, locked-removal unjudged); LDAP-in-PAM (see ldap) |
 | boot_services | 27 | check_lilo (GRUB 2 in /boot/grub and /boot/grub2, password only with superusers, user.cfg; LILO), check_single (every architecture; systemd rescue and emergency sulogin, sum002f/003w; debug-shell.service enabled, sum004f, which Lynis does not test; inittab where SysV reads it), check_secureboot, systemd units | other bootloaders backlogged with Solaris |
-| containers | 7 | check_containers (10 ids) | zones backlogged with Solaris; verify Docker file-permission depth |
+| containers | 7 | check_containers (13 ids, incl. cont013w docker info warnings) | zones backlogged with Solaris |
 | firewalls | 17 | check_firewall (nft/iptables/ufw/firewalld, Docker ports) | verify firewall logging; DONE 2026-10-09: macOS half (pf + application firewall, fire001w/002w reused; ipfw is long dead, no check); DONE 2026-10-09: FreeBSD half (pf status/rules + ipfw default-only, one voice, fire001w/002w reused; strict pf.conf consistency cut) |
-| logging | 23 | check_logfiles (per-file rotation logf011w; a configured syslog daemon not running logf012w), check_remotelog (action() and destination drivers over lines, omrelp, syslog.conf @host), journald persistence | metalog, RFC 3195; syslog-ng -s consistency (2134 none); klogd and minilogd moot (dead daemons); wazuh-agent (see tooling; 2154 stays partial on it); DONE 2026-10-09: macOS half (log writability logf005f, readable trail logf009w new; absence not judged, unified era); DONE 2026-10-09: FreeBSD half (newsyslog managed/missing/writable/loose-mode, logf001f/005f reused + logf010w new; remote judgment cut) |
+| logging | 23 | check_logfiles (per-file rotation logf011w; a configured syslog daemon not running logf012w), check_remotelog (action() and destination drivers over lines, omrelp, syslog.conf @host, rlog004w syslog-ng -s validator), journald persistence | metalog, RFC 3195; klogd and minilogd moot (dead daemons); wazuh-agent (see tooling; 2154 stays partial on it); DONE 2026-10-09: macOS half (log writability logf005f, readable trail logf009w new; absence not judged, unified era); DONE 2026-10-09: FreeBSD half (newsyslog managed/missing/writable/loose-mode, logf001f/005f reused + logf010w new; remote judgment cut) |
 | networking | 16 | check_network, check_listeningprocs (ss/lsof/netstat//proc), check_modules (mod001i: dccp, sctp, rds, tipc left loadable; NETW-3200 full) | verify promiscuous-mode check; DONE 2026-10-09: FreeBSD half (ifconfig PROMISC, prom001w reused) |
-| ports_packages | 43 | pkg_integrity (dpkg/rpm/apk/pacman), check_updates (upd010w: apt sources naming no security suite for the release), check_patches | verify unpurged packages, YUM GPG signing; DONE 2026-10-09: check_software (swd001w/002w; app and Cellar writability, auto-update prefs; macOS phase); DONE 2026-10-09: check_pkg (upd006w; pkg updating notices; FreeBSD phase; pkg audit/portaudit/portmaster cut as network/dead); DONE 2026-10-16: check_repos (upd007w/008w/009w; stale sources by newest suite, unrefreshed lists, expired Valid-Until; apt, dnf, zypper, pacman, apk; offline) |
+| ports_packages | 43 | pkg_integrity (dpkg/rpm/apk/pacman), check_updates (upd010w: apt sources naming no security suite for the release; upd011w broken dpkg state and apt-get check; upd005w gpgcheck off or omitted), check_patches | DONE 2026-10-09: check_software (swd001w/002w; app and Cellar writability, auto-update prefs; macOS phase); DONE 2026-10-09/12-08: check_pkg (upd006w pkg updating notices; upd012f local pkg audit -q without -F; FreeBSD phase; portaudit/portmaster dead); DONE 2026-10-16: check_repos (upd007w/008w/009w; stale sources by newest suite, unrefreshed lists, expired Valid-Until; apt, dnf, zypper, pacman, apk; offline) |
 | accounting | 17 | check_audit (auditd; installed/enabled judged offline; the audit log's keeping aud012w), check_accounting (aud005w/006i sysstat, aud007w/008i snoopy, aud009i/010w/011i process accounting) | Solaris daemons backlogged with Phase D; cmd tooling (9670/9672 none); DONE 2026-10-09: macOS half (audit_control flags, aud001w/002w reused; running-state is the watchdog's, unified log persists by default) |
-| insecure_services | 21 | Linux check_inetd (telnet/rsh/TFTP servers installed inet006w or enabled inet005f, small internal services inet007w, super-servers inventoried inet008i) + FreeBSD inetd (inet001w) | DONE 2026-11-10: Linux servers, xinetd/inetd (round 2); xinetd talk/rsync INFO-only (8116 partial); tcp_wrappers none (dead upstream); clients deliberately not judged (see exceptions); NIS/NIS+ retired; macOS fingerd/ftp-proxy (8050 none) |
+| insecure_services | 21 | Linux check_inetd (telnet/rsh/TFTP servers installed inet006w or enabled inet005f, small internal services inet007w, super-servers inventoried inet008i) + FreeBSD inetd (inet001w) + macOS check_launchd (lch002w fingerd/ftp-proxy) | DONE 2026-11-10: Linux servers, xinetd/inetd (round 2); xinetd talk/rsync INFO-only (8116 partial); tcp_wrappers none (dead upstream); clients deliberately not judged (see exceptions); NIS/NIS+ retired; DONE 2026-12-08: macOS fingerd/ftp-proxy (8050 full) |
 | kernel | 13 | check_sysctl, core dumps (stor007w file pattern gated on hard core 0; stor020i systemd-coredump keeping; 5820 full), pending-reboot | I/O scheduler and module detail (mostly informational) |
 | memory_processes | 5 | check_runprocs, check_finddeleted | prelink handled (Oct 2026: no longer called for checksums, no longer shipped); zombie/heavy-IO are informational (not judged) |
-| nameservices | 27 | check_dns (resolvers, unbound, BIND, PowerDNS dns008f; /etc/hosts: dns009f localhost off the loopback addresses, dns007w duplicated lines and an address and name split over lines; dns010w several search lines) | DONE 2026-11-12: hosts duplicates (4402 full), redirected localhost (4408 full); 4018 partial (the six-domain limit left glibc in 2.26); 4404/4406 deliberate (see exceptions); unbound-checkconf and named-checkconf not run (4036, 4206 none); NIS retired deliberately |
+| nameservices | 27 | check_dns (resolvers, unbound, BIND, PowerDNS dns008f; /etc/hosts: dns009f localhost off the loopback addresses, dns007w duplicated lines and an address and name split over lines; dns010w several search lines; dns011w unbound-checkconf and named-checkconf validators) | DONE 2026-11-12: hosts duplicates (4402 full), redirected localhost (4408 full); DONE 2026-12-08: unbound-checkconf and named-checkconf (4036, 4206 full); 4018 partial (the six-domain limit left glibc in 2.26); 4404/4406 deliberate (see exceptions); NIS retired deliberately |
 | scheduling | 5 | check_crontabs, check_cron (run on FreeBSD and macOS too; 7704 full) | at jobs: Lynis reports nothing on at (detection only); Tigris judges at-allow (cron011w); DONE 2026-10-09: macOS half (tabs, periodic, full pathnames; cron008f/008w/009w/001w reused; orphans and at-allow cut) |
 | shells | 4 | login shells, umask in shell configs, idle killing (shl001i/002i TMOUT, autologout), FreeBSD console ttys (shl003w; SHLL-6202 full) | DONE 2026-11-10: console TTYs (round 4) |
 
@@ -133,10 +133,10 @@ per-file registration counts match, so there is no Lynis drift).
 Refresh by re-running the inventory and updating the counts below.
 
 Of the 179 Lynis tests that report a weakness, Tigris now covers
-93 fully, 46 in part and 44 not at all (86/45/52 at the 4.1.0
+111 fully, 43 in part and 29 not at all (86/45/52 at the 4.1.0
 release, after four rounds; 37/50/96 on 23 October 2026). The four
-rounds moved 57 tests, +49 full, -5 partial, -44 none; round 5 has
-moved 10 so far, +7 full, +1 partial, -8 none:
+rounds moved 57 tests, +49 full, -5 partial, -44 none; round 5 moved
+28 tests (+25 full, -2 partial, -23 none):
 
 - Round 1, the checks that did not work (+16/-5/-11, 17 tests):
   AUTH-9229 N→P (weak and unknown hashes named); AUTH-9286,
@@ -175,33 +175,26 @@ moved 10 so far, +7 full, +1 partial, -8 none:
   on FreeBSD and macOS). AUTH-9283 stays full: the FreeBSD
   leg already judged pass011f (now proven by a fixture) and
   macOS has no passwordless state to judge (see exceptions).
-- Round 5, the remaining gaps with security value, so far
-  (+7/+1/-8, 10 tests, 2026-11-12): NETW-3200, FILE-6430,
-  AUTH-9230, NAME-4408, FINT-4350 N→F (check_modules for the
-  uncommon protocols and filesystems; the hashing method and
-  rounds of new passwords; localhost off the loopback
-  addresses; no file-integrity watcher at all); MACF-6234,
-  NAME-4402 P→F (SELinux's running mode against the configured
-  one; an address and name split over hosts lines); NAME-4018,
-  FINT-4315, FINT-4402 N→P (several search lines, not the old
-  six-domain limit; AIDE with no configuration, its own config
-  check not run; weak hashes in AIDE's rules, those built on
-  its R and H groups not judged). Three of these are answered
-  with an INFO where Lynis suggests (mod001i, mod002i,
-  int005i), on the mail003i precedent: no distribution ships
-  otherwise. AUTH-9230 is judged where it applies: the rounds
-  of what hashes user passwords, which on a PAM system is
-  pam_unix's line, so a stock Debian (yescrypt in PAM, SHA512
-  without rounds in login.defs) is silent where Lynis
-  suggests. Still open in the round: the quality of the time
-  sources (TIME-3112 to 3128), the daemons' own validators
-  (NAME-4036, NAME-4206, LOGG-2134, MAIL-8817), a package
-  database in a broken state (PKGS-7390, PKGS-7354), gpgcheck
-  absent (PKGS-7387), pkg audit on FreeBSD (PKGS-7381), the
-  banners (BANN-7126, 7130), the default umask (AUTH-9328),
-  cupsd.conf's mode (PRNT-2307), the Postfix banner
-  (MAIL-8818), docker info's warnings (CONT-8104) and
-  macOS's fingerd and ftp-proxy (INSE-8050).
+- Round 5, the remaining gaps with security value (completed
+  2026-12-08, +25/-2/-23, 28 tests): part 1 (2026-11-12): NETW-3200,
+  FILE-6430, AUTH-9230, NAME-4408, FINT-4350 N→F (check_modules for
+  the uncommon protocols and filesystems; the hashing method and
+  rounds of new passwords; localhost off the loopback addresses; no
+  file-integrity watcher at all); MACF-6234, NAME-4402 P→F (SELinux's
+  running mode against the configured one; an address and name split
+  over hosts lines); NAME-4018, FINT-4315, FINT-4402 N→P (several
+  search lines; AIDE with no configuration; weak hashes in AIDE's
+  rules). Part 2 (2026-12-08): TIME-3112, TIME-3116, TIME-3120,
+  TIME-3124, NAME-4036, NAME-4206, LOGG-2134, MAIL-8817, PKGS-7390,
+  PKGS-7354, PKGS-7381, BANN-7126, BANN-7130, PRNT-2307, CONT-8104,
+  INSE-8050 N→F (time-source quality time007w-010w; daemon validators
+  dns011w, rlog004w, mail005w; broken dpkg state and apt-get check
+  upd011w; FreeBSD local pkg audit upd012f; default login banner check
+  issue004i; cupsd.conf mode print004w/005i; docker info warnings
+  cont013w; macOS fingerd/ftp-proxy lch002w); PKGS-7387, AUTH-9328,
+  MAIL-8818 P→F (gpgcheck omitted in upd005w; default umask 022/002
+  misc027i; Postfix OS-name banner in mail003i). The remaining 29
+  uncovered tests are predominantly the deliberate exceptions above.
 
 Inside the list-walking tests: sshd options 18 of 20 (Port and
 TCPKeepAlive deliberate); Linux sysctl keys 31 of 44 exact (34

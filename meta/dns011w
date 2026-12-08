@@ -1,0 +1,13 @@
+Id: dns011w
+Severity: WARN
+Category: network
+Check: check_dns
+Fix: Fix the configuration error and verify with unbound-checkconf or named-checkconf before reloading.
+References: unbound-checkconf(8); named-checkconf(8)
+Controls: CIS 4.1; NIST CM-6, SC-20; ISO 8.9; CE Secure configuration
+
+The DNS resolver's own configuration validator (unbound-checkconf or
+named-checkconf) reported an error. Even if the daemon is currently
+running on an older in-memory configuration, the next reload or reboot
+will fail or leave the resolver running without the intended access
+controls.

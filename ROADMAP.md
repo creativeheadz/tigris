@@ -7,7 +7,7 @@ is the reference point because it is the tool people compare against:
 everything Lynis checks on a platform Tigris supports, Tigris checks
 too, tracked group by group in `doc/parity-matrix.md`.
 
-*Last updated 12 November 2026.* `[x]` done, `[ ]` to do, `[~]` started.
+*Last updated 8 December 2026.* `[x]` done, `[ ]` to do, `[~]` started.
 Everything marked done is on `master`; "released" means tagged (the last
 tag is `version_4_1_0`).
 
@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 108 check scripts, 628 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 108 check scripts, 643 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -79,7 +79,7 @@ Settled, so they do not have to be argued again:
 | Change over time     | `tigris-diff` and `tigris-accept`; `tigercron`                  | Mostly point-in-time                     |
 | Package integrity    | dpkg, rpm, apk, pacman, one finding id per kind of problem      | Limited                                  |
 | Offline audit        | `tigris --root`: every check reads an image except the ten that need the running system, nothing in it is run; a container image with every distribution's package tools | None |
-| Tests                | 120 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
+| Tests                | 121 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
 | Lynis parity         | Linux groups covered in Phase A (see below); macOS, BSD done; Solaris backlogged, AIX not planned | 43 test groups across Linux, macOS, BSD, Solaris |
 
 Lynis is broad, maintained and popular (16k GitHub stars). Tigris
@@ -199,6 +199,19 @@ and CSV), scan identities (`--identity`, `identities_differ` in
   judged), and no watcher of any kind, said once as an INFO that also
   says what Tigris's own package comparison does not cover (int005i).
   Debian's and Fedora's packaged aide.conf raise neither.
+- [x] **Round 5 completed (8 December 2026):** time-source quality in
+  `check_timesync` (unreachable peers `time007w`, no selected peer
+  `time008w`, high stratum `time009w`, large offset `time010w`);
+  live daemon configuration validators (`unbound-checkconf` and
+  `named-checkconf` `dns011w`, `syslog-ng -s` `rlog004w`, `postconf`
+  `mail005w`); broken dpkg state and `apt-get -s check` (`upd011w`)
+  and omitted `gpgcheck` (`upd005w`); login banners judged by default
+  (`issue004i`, `Tigris_Check_ETCISSUE=Y`); default umask `022`/`002`
+  advisory (`misc027i`); `cupsd.conf` permissions (`print004w`/`005i`);
+  Postfix OS-name banner (`mail003i`); `docker info` warnings
+  (`cont013w`); FreeBSD local `pkg audit -q` (`upd012f`) and macOS
+  legacy `fingerd`/`ftp-proxy` (`lch002w`). Parity reaches 111 full,
+  43 partial, 29 uncovered (mostly deliberate exceptions).
 
 **Released: 4.0.0 (22 October 2026).** Tigris's own names: `tigris.conf`,
 the `Tigris_*` settings, `/etc/tigris` and `tigris explain`, with every
@@ -783,8 +796,8 @@ Lynis 3.1.8 (43 test groups, 477 real tests). The group-level count
 2026-10-23 and found generous: of the 179 Lynis tests that report
 something on a platform Tigris supports, 37 were covered, 50 in part
 and 96 not at all, and several checks the matrix relied on turned out
-never to fire. Five rounds later (12 November 2026) it is 93 covered,
-46 in part and 44 not at all, counted in the matrix test by test with
+never to fire. Five rounds later (8 December 2026) it is 111 covered,
+43 in part and 29 not at all, counted in the matrix test by test with
 the finding id that answers each; its group grades stay as coarse
 upper bounds. New checks follow the standing rules: written from the
 upstream documentation of the thing being checked, each with a
@@ -823,25 +836,21 @@ Lynis test and per item of a list-walking test, is the basis).
 - [x] `doc/parity-matrix.md` recounted test by test (in 4.1.0): 86
   of the 179 reporting tests covered fully, 45 in part, 52 not at
   all; 87 of 123 list items.
-- [~] Round 5, the remaining gaps that carry security value (started
-  12 November 2026). First what round 2 left: kernel modules for
-  uncommon protocols and filesystems left loadable (a new
-  check_modules), SELinux's running mode against its configured
-  one, the password hashing method and rounds. Then a redirected
-  localhost and the rest of /etc/hosts and resolv.conf, AIDE's
-  configuration and hashes, a package database in a broken state,
-  the quality of the time sources, the daemons' own configuration
-  validators, login banners judged by default. Housekeeping counts
-  (stopped containers, stale files in /tmp, old kernels, zombie
-  processes), tool-presence suggestions and yum-only hosts are
-  left out on purpose and are in the matrix as exceptions.
-  Done so far (12 November): the modules check, the SELinux mode,
-  password hashing, /etc/hosts and the search list, and AIDE's
-  configuration and hashes; 10 Lynis tests moved, 93 covered fully,
-  46 in part, 44 not at all. Still open: time sources, the
-  validators, the package database, gpgcheck left out, banners,
-  umask, cupsd.conf, the Postfix banner, docker info, and the
-  FreeBSD and macOS items (pkg audit, fingerd and ftp-proxy).
+- [x] Round 5, the remaining gaps that carry security value (started
+  12 November 2026, completed 8 December 2026): kernel modules for
+  uncommon protocols and filesystems left loadable (`check_modules`),
+  SELinux's running mode against its configured one, password hashing
+  method and rounds, redirected localhost and `/etc/hosts` +
+  `resolv.conf` search lines, AIDE configuration and hashes, time
+  source quality (`time007w`-`time010w`), live daemon validators
+  (`unbound-checkconf`, `named-checkconf`, `syslog-ng -s`, `postconf`),
+  broken dpkg/apt state (`upd011w`), omitted `gpgcheck` (`upd005w`),
+  login banners on by default (`issue004i`), default umask (`misc027i`),
+  `cupsd.conf` mode (`print004w`/`005i`), Postfix OS-name banner,
+  `docker info` warnings (`cont013w`), FreeBSD local `pkg audit`
+  (`upd012f`) and macOS `fingerd`/`ftp-proxy` (`lch002w`). 28 Lynis
+  tests moved: 111 covered fully, 43 in part, 29 not at all (mostly
+  deliberate exceptions).
 
 **Phase A: Linux parity** (done 2026-10-09, released in 3.7.0's
 tree; KDC server-side, DB2, Qmail/OpenSMTPD and FileVault-on-Linux

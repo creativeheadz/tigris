@@ -157,11 +157,13 @@ case "$daemons" in
     ;;
 esac
 
-# judge_sources DAEMON VERDICT: time005w and time006w from the verdict
-# lines the two awk programs below print: 'count TOTAL GOOD', one
-# 'falseticker NAME' per source the daemon rejects, and 'refclock'
-# when a reference clock (not a network source) is in the list. No
-# count line means the output did not parse, and nothing is judged.
+# judge_sources DAEMON VERDICT: time005w, time006w, time007w, time008w
+# and time010w from the verdict lines the awk programs below print:
+# 'count TOTAL GOOD', one 'falseticker NAME' per source the daemon
+# rejects, 'unreach NAMES' for sources with reach 0, 'selected' when a
+# system peer (* or o) is chosen, 'offset VAL' when the selected peer's
+# offset exceeds 1 s, and 'refclock' when a reference clock is in the
+# list. No count line means the output did not parse, and nothing is judged.
 judge_sources()
 {
   __d=$1 __v=$2
@@ -187,6 +189,20 @@ judge_sources()
   do
     [ -n "$__s" ] && message WARN time006w "Find whether $__s is the one that is wrong (a failing clock, or time fed to lie), then drop or replace that source." "$__d calls $__s a falseticker: it disagrees with the other sources, so it is not used."
   done
+  __unreach=`printf '%s\n' "$__v" | $SED -n 's/^unreach //p'`
+  if [ -n "$__unreach" ]; then
+    message WARN time007w "Check outbound UDP port 123 and replace any dead server in $__where." "$__d cannot reach configured time sources (reach 0): $__unreach."
+  fi
+  if [ "$__d" != openntpd ] && [ "$__good" -gt 0 ]; then
+    case "$__v" in
+      *selected*|*refclock*) : ;;
+      *) message WARN time008w "Check 'chronyc sources' or 'ntpq -pn': sources may disagree, be too high a stratum, or still be converging." "$__d has answering time sources, but none is selected as the system peer." ;;
+    esac
+  fi
+  __off=`printf '%s\n' "$__v" | $SED -n 's/^offset //p'`
+  if [ -n "$__off" ]; then
+    message WARN time010w "Check whether the clock stepped or drifted, and verify the upstream sources." "$__d reports a large clock offset ($__off): timestamps, logs and Kerberos tickets may be out of skew."
+  fi
 }
 
 # Protocol depth, for the daemons that choose between sources. chronyd
@@ -210,12 +226,18 @@ case " $daemons " in
       srcout=`$tmo $srccmd 2>/dev/null | $AWK '
         /^=+$/ { seen = 1; next }
         seen && NF >= 6 {
-          if (substr($1, 1, 1) == "#") { clock = 1; next }
+          st = substr($1, 2, 1)
+          if (substr($1, 1, 1) == "#") { clock = 1; if (st == "*") selected = 1; next }
           if ($2 ~ /[.:]/) { total++
-            if (substr($1, 2, 1) == "x") print "falseticker " $2
-            else if ($5 != "0") good++ }
+            if (st == "*") selected = 1
+            if (st == "x") print "falseticker " $2
+            else if ($5 == "0" || st == "?") unreach = (unreach ? unreach ", " : "") $2
+            else good++ }
         }
-        END { if (seen) { printf "count %d %d\n", total, good; if (clock) print "refclock" } }'`
+        END { if (seen) { printf "count %d %d\n", total, good
+          if (clock) print "refclock"
+          if (selected) print "selected"
+          if (unreach != "") print "unreach " unreach } }'`
       judge_sources chronyd "$srcout"
     fi
     ;;
@@ -236,16 +258,26 @@ case " $daemons " in
           if (tally ~ /[.x+#*o-]/) remote = substr($1, 2)
           if ($4 == "l") { clock = 1
             if ((tally == "*") || (tally == "o")) {
+              selected = 1
               if ($3 ~ /^[0-9][0-9]*$/) stratum = $3 + 1 } }
           else {
             total++
             if (tally == "x") print "falseticker " remote
-            else if ($7 != "0") { good++
+            else if ($7 == "0") unreach = (unreach ? unreach ", " : "") remote
+            else { good++
               if ((tally == "*") || (tally == "o")) {
-                if ($3 ~ /^[0-9][0-9]*$/) stratum = $3 + 1 } } }
+                selected = 1
+                if ($3 ~ /^[0-9][0-9]*$/) stratum = $3 + 1
+                if (NF >= 9 && $9 ~ /^[+-]?[0-9]+(\.[0-9]+)?$/) {
+                  off = $9 + 0; if (off < 0) off = -off
+                  if (off > 1000) highoff = $9 " ms"
+                } } } }
         }
         END { if (seen) { printf "count %d %d\n", total, good
           if (clock) print "refclock"
+          if (selected) print "selected"
+          if (unreach != "") print "unreach " unreach
+          if (highoff != "") print "offset " highoff
           if (stratum != "") printf "stratum %d\n", stratum } }'`
       judge_sources ntpd "$ntpqout"
       stratum_n=`printf '%s\n' "$ntpqout" | $SED -n 's/^stratum \([0-9][0-9]*\)$/\1/p'`
@@ -296,7 +328,9 @@ case " $daemons " in
         *"Leap status"*"Not synchronised"*) synced=no ;;
         *"Leap status"*) synced=yes
           source=`echo "$out" | $SED -n 's/^Reference ID *: [0-9A-Fa-f]* (\(.*\))$/\1/p'`
-          stratum=`echo "$out" | $SED -n 's/^Stratum[^0-9]*\([0-9][0-9]*\).*/\1/p'` ;;
+          stratum=`echo "$out" | $SED -n 's/^Stratum[^0-9]*\([0-9][0-9]*\).*/\1/p'`
+          choff=`echo "$out" | $AWK '/^System time[ \t]*:/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+\.[0-9]+$/ && ($i + 0) >= 1.0) { print $i " s"; exit } }'`
+          [ -n "$choff" ] && message WARN time010w "Check whether the clock stepped or drifted, and verify the upstream sources." "chronyd reports a large clock offset ($choff): timestamps, logs and Kerberos tickets may be out of skew." ;;
       esac
     fi
     by=chronyd
@@ -333,6 +367,10 @@ case "$synced" in
     [ -n "$stratum" ] && detail="${detail:+$detail, }stratum $stratum"
     [ -n "$detail" ] && detail=" ($detail)"
     message INFO time003i "" "The clock is synchronised by $by$detail."
+    case "$stratum" in
+      ''|*[!0-9]*) ;;
+      *) [ "$stratum" -ge 10 ] && message WARN time009w "Point $by at lower-stratum upstream NTP servers (stratum 1-4)." "$by is synchronised at stratum $stratum: a high stratum usually means an undisciplined local clock or an unreliable chain of peers." ;;
+    esac
     ;;
   no)  message WARN time002w "$look: the servers may be unreachable (a firewall blocking UDP port 123 outbound), or none is configured." "$by is running, but the clock is not synchronised." ;;
 esac

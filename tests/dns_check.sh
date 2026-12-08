@@ -190,5 +190,24 @@ grep -F -q '[dns004i] A single nameserver (192.0.2.9)' "$W/off" &&
   ok "offline root: the single nameserver" || { bad "offline"; cat "$W/off"; }
 grep -q "$R" "$W/off" && bad "offline root: a finding names where the root is on this host" || ok "offline root: findings name the root's own paths"
 
+# Daemon config validators (unbound-checkconf, named-checkconf)
+V=$W/val; mkdir -p "$V/etc/unbound" "$V/etc/bind"
+printf 'nameserver 192.0.2.1\nnameserver 192.0.2.2\n' > "$V/etc/resolv.conf"
+printf 'server:\n  interface: 127.0.0.1\n' > "$V/etc/unbound/unbound.conf"
+printf 'options { recursion no; };\n' > "$V/etc/bind/named.conf"
+printf '#!/bin/sh\necho "/etc/unbound/unbound.conf:3: error: syntax error" >&2\nexit 1\n' > "$W/ub-bad"
+printf '#!/bin/sh\necho "/etc/bind/named.conf:1: missing semicolon" >&2\nexit 1\n' > "$W/nm-bad"
+printf '#!/bin/sh\nexit 0\n' > "$W/val-ok"
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Sysctl_Root='$V'"; echo "Tigris_Unbound_Check_Cmd='sh $W/ub-bad'"; echo "Tigris_Named_Check_Cmd='sh $W/nm-bad'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_dns ) 2>&1 | join > "$W/val.out"
+grep -F -q "[dns011w] Unbound's configuration fails unbound-checkconf" "$W/val.out" &&
+  grep -F -q "[dns011w] BIND's configuration fails named-checkconf" "$W/val.out" &&
+  ok "unbound-checkconf and named-checkconf failures: dns011w" || { bad "validators bad"; cat "$W/val.out"; }
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Sysctl_Root='$V'"; echo "Tigris_Unbound_Check_Cmd='sh $W/val-ok'"; echo "Tigris_Named_Check_Cmd='sh $W/val-ok'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_dns ) 2>&1 | join > "$W/val.out"
+! grep -q 'dns011w' "$W/val.out" && ok "clean validators: no dns011w" || { bad "validators ok"; cat "$W/val.out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

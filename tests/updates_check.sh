@@ -243,6 +243,34 @@ printf '[main]\ngpgcheck=0\n' > "$W/yumgpg/etc/dnf/dnf.conf"
 go yumgpg dnf "`dnf dnf5 rpmnew`"
 has 'The [main] default in /etc/dnf/dnf.conf turns package signing off' && [ "`count upd005w`" = 2 ] &&
   ok "[main] gpgcheck=0: the default finding plus the repo one" || { bad "gpgcheck main"; cat "$W/out"; }
+# gpgcheck omitted from both [main] and an enabled repo
+printf '[main]\n' > "$W/yumgpg/etc/dnf/dnf.conf"
+printf '[custom]\nname=Custom\nbaseurl=https://example.invalid/\n' > "$W/yumgpg/etc/yum.repos.d/custom.repo"
+printf '[offrepo]\nname=Off\nbaseurl=https://example.invalid/\nenabled=0\n' > "$W/yumgpg/etc/yum.repos.d/off.repo"
+go yumgpg dnf "`dnf dnf5 rpmnew`"
+has "Repository 'custom' does not set gpgcheck=1 and [main] does not turn it on" &&
+  ! grep -q 'offrepo' "$W/out" &&
+  ok "gpgcheck omitted on enabled repo (and ignored on disabled repo): upd005w" || { bad "gpgcheck unset"; cat "$W/out"; }
+
+# broken dpkg status and apt-get check
+tree debbrk 6.8.0-86-generic
+mkdir -p "$W/debbrk/var/lib/dpkg"
+cat > "$W/debbrk/var/lib/dpkg/status" <<'EOF'
+Package: goodpkg
+Status: install ok installed
+
+Package: halfpkg
+Status: install ok half-configured
+
+Package: removedpkg
+Status: deinstall ok config-files
+EOF
+printf '#!/bin/sh\necho "E: Unmet dependencies. Try apt --fix-broken install." >&2\nexit 100\n' > "$W/aptcheck-bad"
+go debbrk apt "`apt aptnone aptconf-on`
+Tigris_Apt_Check_Cmd='sh $W/aptcheck-bad'"
+has '--WARN-- [upd011w] 1 packages are in a broken or incomplete dpkg state: halfpkg (install ok half-configured).' &&
+  has '--WARN-- [upd011w] The apt package database reports broken dependencies' &&
+  ok "broken dpkg state and apt-get check failure: upd011w" || { bad "deb broken"; cat "$W/out"; }
 tree suse 6.4.0-150600.23.25-default
 go suse zypper "Tigris_Zypper_Security_Cmd='sh $W/zypper'"
 has '--FAIL-- [upd003f] 1 security updates are waiting to be installed (zypper). openSUSE-Leap-16.0-500.' && [ "`count upd002w`" = 0 ] &&

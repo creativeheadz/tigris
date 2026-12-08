@@ -134,6 +134,13 @@ do
         loose "$2" "$3" && message WARN lch001w "Take \`$prog' out of the writable state." "The program \`$prog', run by the launchd job \`$plist', is writable past root: anyone who can swap it runs as the job does."
       fi
     fi
+    case "${plist##*/}" in
+      com.apple.fingerd.plist|com.apple.ftp-proxy.plist)
+        svc=${plist##*/com.apple.}; svc=${svc%.plist}
+        $AWK '/<key>Disabled<\/key>/ { d = 1; next } d && /<true\/>/ { off = 1; exit } { d = 0 } END { exit !off }' "$plist" 2>/dev/null ||
+          message WARN lch002w "Disable it ('launchctl unload -w $launchdir/${plist##*/}')." "Legacy service $svc is enabled in launchd ($launchdir/${plist##*/}): it exposes an unencrypted, unneeded network service."
+        ;;
+    esac
   done
 done
 

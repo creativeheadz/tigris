@@ -1,0 +1,13 @@
+Id: time009w
+Severity: WARN
+Category: services
+Check: check_timesync
+Fix: Configure reliable stratum 1-4 upstream NTP servers in chrony.conf, ntp.conf or ntpd.conf.
+References: chronyc(1); ntpq(1); RFC 5905
+Controls: CIS 8.4; NIST AU-8, SC-45; ISO 8.17
+
+The time daemon reports synchronisation at stratum 10 or higher. A
+stratum that high typically means the daemon fell back to an
+undisciplined local clock or a long chain of unreliable relays rather
+than a real upstream NTP server. Point the daemon at reliable stratum
+1-4 sources.

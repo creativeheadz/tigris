@@ -1,0 +1,12 @@
+Id: upd011w
+Severity: WARN
+Category: packages
+Check: check_updates
+Fix: Run 'dpkg --configure -a' and 'apt-get -f install' to repair broken packages or dependencies.
+References: dpkg(1); apt-get(8)
+Controls: CIS 7.3, 7.4; NIST SI-2; ISO 8.8; CE Security update management
+
+The package database holds packages in an incomplete or broken state
+(half-installed, half-configured, unpacked, reinstreq) or reports unmet
+dependencies. Until the package state is repaired, security updates and
+unattended upgrades may fail to install.

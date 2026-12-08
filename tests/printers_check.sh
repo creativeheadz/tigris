@@ -78,5 +78,21 @@ run "$E" "$W/out"
 [ -s "$W/out" ] && { bad "empty"; cat "$W/out"; } ||
   ok "no CUPS config files: nothing said"
 
+# cupsd.conf permissions: world-writable (print004w), world-readable (print005i)
+M=$W/mode; mkdir -p "$M/etc/cups"
+printf 'Browsing Off\nListen localhost:631\n' > "$M/etc/cups/cupsd.conf"
+chmod 666 "$M/etc/cups/cupsd.conf"
+run "$M" "$W/out"
+has '--WARN-- [print004w]' "$W/out" &&
+  ok "cupsd.conf world-writable: print004w" || { bad "cupsd 666"; cat "$W/out"; }
+chmod 644 "$M/etc/cups/cupsd.conf"
+echo "Tigris_Show_INFO_Msgs=Y" >> "$W/tigris.conf"
+run "$M" "$W/out"
+has '--INFO-- [print005i]' "$W/out" && ! grep -q 'print004w' "$W/out" &&
+  ok "cupsd.conf world-readable: print005i" || { bad "cupsd 644"; cat "$W/out"; }
+chmod 640 "$M/etc/cups/cupsd.conf"
+run "$M" "$W/out"
+[ ! -s "$W/out" ] && ok "cupsd.conf 640: silent" || { bad "cupsd 640"; cat "$W/out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

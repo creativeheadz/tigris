@@ -1,0 +1,12 @@
+Id: issue004i
+Severity: INFO
+Category: accounts
+Check: check_issue
+Fix: Put a concise authorised-use notice in /etc/issue and /etc/issue.net with no OS or kernel escapes.
+References: issue(5); agetty(8); sshd_config(5)
+Controls: NIST AC-8
+
+The login banner file (/etc/issue or /etc/issue.net) is missing, empty,
+lacks an authorised-use warning, or discloses OS/kernel version details
+before authentication. A short legal notice establishes access terms
+without advertising the distribution or kernel version.

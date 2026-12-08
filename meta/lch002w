@@ -1,0 +1,12 @@
+Id: lch002w
+Severity: WARN
+Category: boot
+Check: check_launchd
+Fix: Disable the legacy daemon with 'launchctl unload -w /System/Library/LaunchDaemons/com.apple.<name>.plist'.
+References: launchd.plist(5); launchctl(1)
+Controls: CIS 4.8; NIST CM-7; ISO 8.9; CE Secure configuration
+
+A legacy network service (fingerd or ftp-proxy) is enabled in launchd
+without <key>Disabled</key><true/>. fingerd discloses local account
+information without authentication, and ftp-proxy supports unencrypted
+FTP. Disable the job unless it is explicitly required.

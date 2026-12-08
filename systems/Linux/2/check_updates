@@ -399,30 +399,53 @@ APTCONF
       delete $errf
     fi
     # Repositories that install unsigned packages: gpgcheck off in a
-    # repo file or [main]. Only an explicit off counts; what the
-    # distributor leaves unset stays their default. An unsigned
-    # repository lets a compromised mirror serve trojaned packages,
-    # which install as root.
-    {
-      rootls /etc/yum.repos.d 2>/dev/null
-      printf '%s\n' /etc/dnf/dnf.conf /etc/yum.conf
-    } |
+    # repo file or [main], or left out of an enabled repo when [main]
+    # does not turn it on (dnf4/yum default gpgcheck to off when unset).
+    main_gpg=
+    for mf in /etc/dnf/dnf.conf /etc/yum.conf
+    do
+      mrf=`rootfile "$mf"`
+      [ -f "$mrf" ] || continue
+      mg=`$AWK '
+        /^[ \t]*\[/ { sec = $0; gsub(/[^A-Za-z0-9_.-]/, "", sec); next }
+        { l = $0; sub(/#.*$/, "", l) }
+        (sec == "main" || sec == "") && tolower(l) ~ /^[ \t]*gpgcheck[ \t]*=/ {
+          v = tolower(l); sub(/^[^=]*=[ \t]*/, "", v); sub(/[ \t]*$/, "", v)
+          if (v ~ /^(0|no|false)$/) st = "off"
+          else if (v ~ /^(1|yes|true)$/) st = "on"
+        }
+        END { print st }' "$mrf"`
+      case "$mg" in
+        off)
+          message WARN upd005w "Set 'gpgcheck=1' in [main] of $mf (with a 'gpgkey='), or remove the file." "The [main] default in $mf turns package signing off: every repository without its own gpgcheck installs unsigned packages."
+          main_gpg=off ;;
+        on) [ "$main_gpg" != off ] && main_gpg=on ;;
+      esac
+    done
+    rootls /etc/yum.repos.d 2>/dev/null |
     while read f
     do
       rf=`rootfile "$f"`
       [ -f "$rf" ] || continue
-      $AWK '
-        /^[ \t]*\[/ { sec = $0; gsub(/[^A-Za-z0-9_.-]/, "", sec); next }
-        { l = $0; sub(/#.*$/, "", l) }
-        tolower(l) ~ /^[ \t]*gpgcheck[ \t]*=[ \t]*(0|no|false)([ \t]*)$/ {
-          if (sec == "main" || sec == "") print "MAIN"; else print sec
-        }' "$rf" |
-      while read repo
+      TIGRIS_MAIN_GPG=$main_gpg $AWK '
+        function flush() {
+          if (sec == "") return
+          if (gpg == "off") print "OFF\t" sec
+          else if (gpg == "" && en != "0" && ENVIRON["TIGRIS_MAIN_GPG"] != "on") print "UNSET\t" sec
+        }
+        /^[ \t]*\[/ { flush(); sec = $0; gsub(/[^A-Za-z0-9_.-]/, "", sec); gpg = ""; en = "1"; next }
+        { l = $0; sub(/#.*$/, "", l); tl = tolower(l) }
+        tl ~ /^[ \t]*gpgcheck[ \t]*=[ \t]*(0|no|false)([ \t]*)$/ { gpg = "off"; next }
+        tl ~ /^[ \t]*gpgcheck[ \t]*=[ \t]*(1|yes|true)([ \t]*)$/ { gpg = "on"; next }
+        tl ~ /^[ \t]*enabled[ \t]*=[ \t]*(0|no|false)([ \t]*)$/ { en = "0"; next }
+        tl ~ /^[ \t]*enabled[ \t]*=[ \t]*(1|yes|true)([ \t]*)$/ { en = "1"; next }
+        END { flush() }' "$rf" |
+      while IFS='	' read kind repo
       do
-        if [ "$repo" = MAIN ]; then
-          message WARN upd005w "Set 'gpgcheck=1' in [main] of $f (with a 'gpgkey='), or remove the file." "The [main] default in $f turns package signing off: every repository without its own gpgcheck installs unsigned packages."
-        else
+        if [ "$kind" = OFF ]; then
           message WARN upd005w "Set 'gpgcheck=1' (with a 'gpgkey=') for '$repo' in $f, or remove it." "Repository '$repo' installs unsigned packages (gpgcheck off in $f)."
+        else
+          message WARN upd005w "Set 'gpgcheck=1' (with a 'gpgkey=') for '$repo' in $f, or in [main]." "Repository '$repo' does not set gpgcheck=1 and [main] does not turn it on ($f): unsigned packages may be installed."
         fi
       done
     done
@@ -512,6 +535,38 @@ case "$mgr" in
     ;;
 esac
 [ "$auto" = N ] && message WARN upd002w "$fix" "Security updates are not installed automatically: each waits until someone installs it."
+
+#
+# Broken package database state (half-installed, half-configured,
+# unpacked, reinstreq, or unmet dependencies)
+#
+if [ "$mgr" = apt ]; then
+  dpkgst=`rootfile /var/lib/dpkg/status`
+  if [ -n "$dpkgst" ] && [ -f "$dpkgst" ]; then
+    broken=`$AWK '
+      /^Package:[ \t]/ { pkg = $2 }
+      /^Status:[ \t]/ {
+        st = $0; sub(/^Status:[ \t]*/, "", st)
+        if (st != "install ok installed" && st != "deinstall ok config-files" && st != "purge ok not-installed" && pkg != "")
+          print pkg " (" st ")"
+        pkg = ""
+      }' "$dpkgst" 2>/dev/null`
+    if [ -n "$broken" ]; then
+      nb=`printf '%s\n' "$broken" | $GREP -c .`
+      blist=`printf '%s\n' "$broken" | list`
+      message WARN upd011w "Run 'dpkg --configure -a' and 'apt-get -f install' to repair the package state." "$nb packages are in a broken or incomplete dpkg state: $blist."
+    fi
+  fi
+  acmd=${Tigris_Apt_Check_Cmd:-}
+  [ -z "$acmd" ] && [ -z "$TIGRIS_ROOT" ] && [ -z "$Tigris_Sysctl_Root" ] && c=`findtool apt-get` && acmd="$c -s check"
+  if [ -n "$acmd" ]; then
+    aerr=`$acmd 2>&1` || {
+      afirst=`printf '%s\n' "$aerr" | $GREP -E '^(E:|W:|The following)' | $SED -n 1p`
+      [ -z "$afirst" ] && afirst=`printf '%s\n' "$aerr" | $GREP . | $SED -n 1p`
+      message WARN upd011w "Run 'apt-get check' and 'apt-get -f install' to resolve the broken dependencies." "The apt package database reports broken dependencies${afirst:+ ($afirst)}: security updates may refuse to install."
+    }
+  fi
+fi
 
 [ -n "$tooldir" ] && rm -rf "$tooldir"
 exit 0

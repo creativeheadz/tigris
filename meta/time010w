@@ -1,0 +1,14 @@
+Id: time010w
+Severity: WARN
+Category: services
+Check: check_timesync
+Fix: Investigate clock drift or step failures and verify the configured NTP sources.
+References: chronyc(1); ntpq(1)
+Controls: CIS 8.4; NIST AU-8, SC-45; ISO 8.17
+
+The time daemon reports a clock offset of one second or more from its
+selected upstream source. A skew that large breaks log correlation
+across hosts, certificate validity checks and Kerberos ticket
+authentication. Verify that the daemon is allowed to step the clock
+(makestep in chrony.conf, tinker panic in ntp.conf) and that the
+upstream sources agree.

@@ -44,5 +44,19 @@ run pkg-notices "$W/out" "$R"
 empty "$W/out" &&
   ok "offline root: silent" || { bad "root noisy"; cat "$W/out"; }
 
+# pkg audit against local vuln.xml (upd012f)
+printf '#!/bin/sh\nprintf "openssl-3.0.12\ncurl-8.5.0\n"\nexit 1\n' > "$W/audit-vuln"
+printf '#!/bin/sh\nexit 0\n' > "$W/audit-ok"
+echo "Tigris_Pkg_Audit_Cmd='sh $W/audit-vuln'" >> "$W/tigris.conf"
+run pkg-clean "$W/out"
+sed -i '$d' "$W/tigris.conf"
+has '--FAIL-- [upd012f] 2 installed packages have known vulnerabilities in the local pkg audit database: openssl-3.0.12, curl-8.5.0.' "$W/out" &&
+  ok "pkg audit vulnerabilities: upd012f" || { bad "pkg audit vuln"; cat "$W/out"; }
+echo "Tigris_Pkg_Audit_Cmd='sh $W/audit-ok'" >> "$W/tigris.conf"
+run pkg-clean "$W/out"
+sed -i '$d' "$W/tigris.conf"
+empty "$W/out" &&
+  ok "pkg audit clean: silent" || { bad "pkg audit clean"; cat "$W/out"; }
+
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail
