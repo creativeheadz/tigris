@@ -9,7 +9,7 @@ too, tracked group by group in `doc/parity-matrix.md`.
 
 *Last updated 8 December 2026.* `[x]` done, `[ ]` to do, `[~]` started.
 Everything marked done is on `master`; "released" means tagged (the last
-tag is `version_4_2_0`).
+tag is `version_4_3_0`).
 
 ## Contents
 
@@ -67,7 +67,7 @@ Settled, so they do not have to be argued again:
 
 ## Where things stand
 
-|                      | Tigris 4.2.0 (December 2026)                                    | Lynis 3.1.7 (June 2026)                  |
+|                      | Tigris 4.3.0 (December 2026)                                    | Lynis 3.1.7 (June 2026)                  |
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
@@ -148,6 +148,13 @@ fast the disks can be walked (a bare `find` over the same disks takes
    with 16,000 lines of dangling symlinks hides the few that matter.
 
 ## What has shipped
+
+**Released: 4.3.0 (8 December 2026).** Windows PowerShell engine
+(`windows/tigris.ps1` + 14 checks, 43 finding ids), compliance rollup
+and XML export in `tigris-export`, composite GitHub Action
+(`action.yml`), modern Linux checks (`check_ssh_keys`,
+`check_wireguard`, `check_k8s`), and opt-in webhook notifications.
+The full list is in `CHANGES`.
 
 **Released: 4.2.0 (8 December 2026).** Completes Lynis test-level
 parity round 5 (111 of 179 reporting tests fully covered, 43 in part,

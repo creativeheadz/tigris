@@ -1,6 +1,35 @@
 NOTE: To read changes made to the Debian package (since
 August 23rd 2001) see the changelog.Debian file
 
+Changes (v 4.3.0)
+--------------------
+
+4.3 brings Tigris to Windows on the same schema v1 contract and
+extends Linux, CI and reporting past Lynis: 694 finding ids across
+125 check scripts and 124 fixture suites.
+
+- Windows engine (windows/tigris.ps1 + 14 checks under windows/checks/,
+  43 finding ids win001f-win043w): pure PowerShell 5.1+, zero
+  dependencies, read-only and offline by default, sharing schema v1
+  JSONL, meta/ID explanations, compliance mappings, tigris.accepted,
+  the 0-100 score and exit codes 0/2/3/4/5. Covers Microsoft Defender,
+  ASR & Network Protection, Windows Firewall, BitLocker, UAC, local
+  accounts & lockout policy, SMBv1/SMB signing/RDP NLA, Windows
+  Updates & pending reboot, Secure Boot/VBS/PowerShell v2/Script Block
+  Logging, Advanced Audit Policy & Security log sizing, unquoted
+  service paths & legacy services, WDigest/LSASS RunAsPPL/NTLMv2/LAPS,
+  WinRM & Schannel legacy TLS, and privileged tasks/autoruns.
+- tigris-export: adds -f compliance (Markdown compliance rollup
+  grouped by CIS v8, NIST 800-53, ISO 27001:2022 and UK Cyber
+  Essentials) and -f xml (well-formed XML 1.0).
+- GitHub Action (action.yml): composite action for --root or host
+  audits, SARIF 2.1.0 export, GITHUB_STEP_SUMMARY compliance rollup,
+  and optional GitHub Code Scanning upload.
+- Modern offline-capable Linux checks: check_ssh_keys (sshk001w-003i),
+  check_wireguard (wgrd001f-002w), and check_k8s (kube001f-003w).
+- Opt-in webhook notifications (--webhook URL / Tigris_Webhook_URL),
+  off by default.
+
 Changes (v 4.2.0)
 --------------------
 

@@ -4,7 +4,7 @@
 %define debug_package %{nil}
 
 Name:           tigris
-Version:        4.2.0
+Version:        4.3.0
 Release:        1%{?dist}
 Summary:        Security auditor for Linux, macOS and the BSDs, descended from TIGER
 License:        GPL-2.0-or-later
@@ -73,6 +73,12 @@ fi
 %{_mandir}/man8/tigris-accept.8*
 
 %changelog
+* Tue Dec 08 2026 Andrei Trimbitas <a.trimbitas@oldforge.tech> - 4.3.0-1
+- Tigris 4.3.0: Windows PowerShell engine (windows/tigris.ps1 + 14 checks,
+  43 finding ids), compliance rollup and XML export in tigris-export,
+  composite GitHub Action (action.yml), modern Linux checks (SSH keys,
+  WireGuard, Kubernetes/k3s), and opt-in webhook notifications.
+
 * Tue Dec 08 2026 Andrei Trimbitas <a.trimbitas@oldforge.tech> - 4.2.0-1
 - Tigris 4.2.0: Lynis test-level parity round 5 completed (111 of 179
   fully covered, 43 in part, 29 not at all); check_modules, daemon
