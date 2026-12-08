@@ -17,15 +17,16 @@
 #
 # tigris-export - a run's report in another format
 #
-#   tigris-export -f sarif|csv [-o FILE] [-l LOGDIR] [REPORT.jsonl]
+#   tigris-export -f sarif|csv|xml|compliance [-o FILE] [-l LOGDIR] [REPORT.jsonl]
 #
 # Reads the JSON Lines report of a run and writes it as SARIF 2.1.0 (for
-# code-scanning dashboards) or as CSV (for a spreadsheet). The checks know
-# nothing of either format: both are made from the JSON, so they say what
-# the JSON says. With no file, the most recent run in the log directory
-# is taken.
+# code-scanning dashboards), CSV (for a spreadsheet), XML 1.0, or a
+# compliance rollup grouped by framework (CIS v8, NIST 800-53,
+# ISO 27001:2022, UK Cyber Essentials). The checks know nothing of these
+# formats: all are made from the JSON, so they say what the JSON says.
+# With no file, the most recent run in the log directory is taken.
 #
-#   -f   the format: sarif or csv
+#   -f   the format: sarif, csv, xml, or compliance
 #   -o   write to FILE instead of standard output (written only when the
 #        whole report converted)
 #   -l   the log directory (default: ./log if it exists, else the
@@ -58,7 +59,7 @@ logdir=
 while [ $# -gt 0 ]
 do
   case "$1" in
-    -f) [ $# -ge 2 ] || { echo "tigris-export: -f needs a format (sarif or csv)" >&2; exit 2; }
+    -f) [ $# -ge 2 ] || { echo "tigris-export: -f needs a format (sarif, csv, xml or compliance)" >&2; exit 2; }
         format=$2; shift ;;
     -o) [ $# -ge 2 ] || { echo "tigris-export: -o needs a file" >&2; exit 2; }
         out=$2; shift ;;
@@ -73,9 +74,9 @@ do
 done
 
 case "$format" in
-  sarif|csv) ;;
-  '') echo "usage: tigris-export -f sarif|csv [-o FILE] [-l LOGDIR] [REPORT.jsonl]" >&2; exit 2 ;;
-  *)  echo "tigris-export: unknown format $format (sarif or csv)" >&2; exit 2 ;;
+  sarif|csv|xml|compliance) ;;
+  '') echo "usage: tigris-export -f sarif|csv|xml|compliance [-o FILE] [-l LOGDIR] [REPORT.jsonl]" >&2; exit 2 ;;
+  *)  echo "tigris-export: unknown format $format (sarif, csv, xml or compliance)" >&2; exit 2 ;;
 esac
 [ $# -le 1 ] || { echo "tigris-export: one report at a time" >&2; exit 2; }
 
@@ -459,12 +460,172 @@ function csv_finding(rec,    id, a, acc, until) {
     field(acc == "" ? "" : text(get(acc, "reason"))), field(until), field(ctltext[id])
 }
 
+# --- XML ---------------------------------------------------------------
+
+function xml_esc(s,    out, i, c, n) {
+  out = ""
+  for (i = 1; i <= length(s); i++) {
+    c = substr(s, i, 1); n = ord[c]
+    if (c == "&") out = out "&amp;"
+    else if (c == "<") out = out "&lt;"
+    else if (c == ">") out = out "&gt;"
+    else if (c == "\"") out = out "&quot;"
+    else if (c == "\047") out = out "&apos;"
+    else if (n >= 128) out = out sprintf("&#x%02x;", n)
+    else if (n >= 32 || n == 9 || n == 10 || n == 13) out = out c
+  }
+  return out
+}
+function xml_attr(k, v) { return (v == "" ? "" : " " k "=\"" xml_esc(v) "\"") }
+function xml_finding(rec,    id, lvl, cat, chk, msg, det, a, acc, reason, until, csub, fk, ci, cn, vals, j) {
+  id = text(get(rec, "id")); lvl = text(get(rec, "level"))
+  cat = text(get(rec, "category")); chk = text(get(rec, "check"))
+  msg = text(get(rec, "message")); det = text(get(rec, "detail"))
+  xfind[++nxfind] = "    <finding" xml_attr("level", lvl) xml_attr("id", id) xml_attr("category", cat) xml_attr("check", chk) ">\n" \
+    "      <message>" xml_esc(msg) "</message>\n"
+  if (det != "") xfind[nxfind] = xfind[nxfind] "      <detail>" xml_esc(det) "</detail>\n"
+  a = index(rec, "\"accepted\":{")
+  if (a) {
+    acc = substr(rec, a); reason = text(get(acc, "reason")); until = text(get(acc, "until"))
+    xfind[nxfind] = xfind[nxfind] "      <accepted" xml_attr("reason", reason) xml_attr("until", until) "/>\n"
+  }
+  a = index(rec, "\"controls\":{")
+  if (a) {
+    csub = substr(rec, a + 11)
+    # close at the matching } of controls
+    ci = index(csub, "}"); if (ci) csub = substr(csub, 1, ci)
+    xfind[nxfind] = xfind[nxfind] "      <controls>\n"
+    split("cis_v8 nist_800_53 iso_27001_2022 cyber_essentials", fws, " ")
+    for (fk = 1; fk <= 4; fk++) {
+      cn = extract_arr(csub, fws[fk], vals)
+      for (j = 1; j <= cn; j++)
+        xfind[nxfind] = xfind[nxfind] "        <control" xml_attr("framework", fws[fk]) ">" xml_esc(vals[j]) "</control>\n"
+    }
+    xfind[nxfind] = xfind[nxfind] "      </controls>\n"
+  }
+  xfind[nxfind] = xfind[nxfind] "    </finding>\n"
+}
+function xml_skip(rec) {
+  xskip[++nxskip] = "    <skip" xml_attr("check", text(get(rec, "check"))) xml_attr("reason", text(get(rec, "reason"))) "/>\n"
+}
+function xml_emit(    i) {
+  printf "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+  printf "<tigris schema=\"1\">\n"
+  if (run != "") {
+    printf "  <run%s%s%s%s%s%s%s%s%s%s/>\n", \
+      xml_attr("id", text(get(run, "id"))), xml_attr("version", text(get(run, "version"))), \
+      xml_attr("host", text(get(run, "host"))), xml_attr("os", text(get(run, "os"))), \
+      xml_attr("release", text(get(run, "release"))), xml_attr("arch", text(get(run, "arch"))), \
+      xml_attr("profile", text(get(run, "profile"))), xml_attr("identity", text(get(run, "identity"))), \
+      xml_attr("root", text(get(run, "root"))), xml_attr("start", text(get(run, "start")))
+  }
+  printf "  <findings>\n"
+  for (i = 1; i <= nxfind; i++) printf "%s", xfind[i]
+  printf "  </findings>\n"
+  if (nxskip > 0) {
+    printf "  <skips>\n"
+    for (i = 1; i <= nxskip; i++) printf "%s", xskip[i]
+    printf "  </skips>\n"
+  }
+  if (summary != "") {
+    printf "  <summary%s%s/>\n", xml_attr("id", text(get(summary, "id"))), xml_attr("end", text(get(summary, "end")))
+  }
+  printf "</tigris>\n"
+}
+
+# --- Compliance rollup -------------------------------------------------
+
+# extract_arr OBJ KEY OUT: pull string elements of "KEY":["a","b"] into OUT[1..n]
+function extract_arr(obj, key, out,    p, s, e, n, q1, q2, rest) {
+  delete out
+  p = index(obj, "\"" key "\":[")
+  if (!p) return 0
+  s = substr(obj, p + length(key) + 4)
+  e = index(s, "]")
+  if (!e) return 0
+  rest = substr(s, 1, e - 1)
+  n = 0
+  while (1) {
+    q1 = index(rest, "\""); if (!q1) break
+    rest = substr(rest, q1 + 1)
+    q2 = index(rest, "\""); if (!q2) break
+    out[++n] = text(substr(rest, 1, q2 - 1))
+    rest = substr(rest, q2 + 1)
+  }
+  return n
+}
+
+function comp_finding(rec,    id, lvl, a, is_acc, csub, ci, fws, fk, fw, vals, cn, j, k, sev) {
+  id = text(get(rec, "id")); lvl = text(get(rec, "level"))
+  if (lvl == "ERROR" || lvl == "CONFIG") return
+  is_acc = (index(rec, "\"accepted\":{") > 0)
+  a = index(rec, "\"controls\":{")
+  if (!a) return
+  csub = substr(rec, a + 11)
+  ci = index(csub, "}"); if (ci) csub = substr(csub, 1, ci)
+  split("cis_v8 nist_800_53 iso_27001_2022 cyber_essentials", fws, " ")
+  for (fk = 1; fk <= 4; fk++) {
+    fw = fws[fk]
+    cn = extract_arr(csub, fw, vals)
+    for (j = 1; j <= cn; j++) {
+      k = fw SUBSEP vals[j]
+      if (!(k in cseen)) { cseen[k] = 1; ckeys[fw, ++ccnt[fw]] = vals[j] }
+      if (is_acc) {
+        cacc[k]++
+        if (!((k, id) in cid_acc)) { cid_acc[k, id] = 1; cids_acc[k] = (cids_acc[k] ? cids_acc[k] ", " : "") id }
+      } else if (lvl == "ALERT" || lvl == "FAIL" || lvl == "WARN") {
+        copen[k]++
+        sev = (lvl == "ALERT" ? 3 : (lvl == "FAIL" ? 2 : 1))
+        if (sev > cworst[k]) cworst[k] = sev
+        if (!((k, id) in cid_open)) { cid_open[k, id] = 1; cids_open[k] = (cids_open[k] ? cids_open[k] ", " : "") id }
+      } else {
+        cinfo[k]++
+        if (!((k, id) in cid_info)) { cid_info[k, id] = 1; cids_info[k] = (cids_info[k] ? cids_info[k] ", " : "") id }
+      }
+    }
+  }
+}
+
+function comp_emit(    fws, titles, fk, fw, n, i, j, t, arr, k, status, ids) {
+  printf "# Tigris Compliance Rollup\n\n"
+  if (run != "") {
+    printf "- **Host:** %s (%s %s, %s)\n", text(get(run, "host")), text(get(run, "os")), text(get(run, "release")), text(get(run, "arch"))
+    printf "- **Run:** %s (%s)\n", text(get(run, "id")), text(get(run, "start"))
+    if (text(get(run, "profile")) != "") printf "- **Profile:** %s\n", text(get(run, "profile"))
+    if (text(get(run, "identity")) != "") printf "- **Identity:** %s\n", text(get(run, "identity"))
+  }
+  printf "\n"
+  split("cis_v8|nist_800_53|iso_27001_2022|cyber_essentials", fws, "|")
+  split("CIS Controls v8|NIST SP 800-53 Rev. 5|ISO/IEC 27001:2022 Annex A|UK Cyber Essentials", titles, "|")
+  for (fk = 1; fk <= 4; fk++) {
+    fw = fws[fk]; n = ccnt[fw] + 0
+    printf "## %s\n\n", titles[fk]
+    if (n == 0) { printf "No mapped findings in this report.\n\n"; continue }
+    delete arr
+    for (i = 1; i <= n; i++) arr[i] = ckeys[fw, i]
+    for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (arr[j] < arr[i]) { t = arr[i]; arr[i] = arr[j]; arr[j] = t }
+    printf "| Control | Status | Open | Accepted | Info | Finding IDs |\n"
+    printf "|---|---|---:|---:|---:|---|\n"
+    for (i = 1; i <= n; i++) {
+      k = fw SUBSEP arr[i]
+      if (copen[k] > 0) status = (cworst[k] >= 2 ? "FAIL" : "WARN")
+      else if (cacc[k] > 0) status = "ACCEPTED"
+      else status = "INFO"
+      ids = cids_open[k]
+      if (cids_acc[k] != "") ids = (ids ? ids "; " : "") "accepted: " cids_acc[k]
+      if (cids_info[k] != "") ids = (ids ? ids "; " : "") "info: " cids_info[k]
+      printf "| %s | %s | %d | %d | %d | %s |\n", arr[i], status, copen[k] + 0, cacc[k] + 0, cinfo[k] + 0, ids
+    }
+    printf "\n"
+  }
+}
+
 BEGIN {
   fmt = ENVIRON["TIGRIS_EXPORT_FORMAT"]; metadir = ENVIRON["TIGRIS_EXPORT_META"]
   site = "https://creativeheadz.github.io/tigris/"
   for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
   if (fmt == "csv") print "host,run,time,level,id,category,check,message,detail,accepted_reason,accepted_until,controls"
-  else printf "{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[\n"
+  else if (fmt == "sarif") printf "{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[\n"
 }
 # a record is one line that opens an object and says its type first
 substr($0, 1, 9) != "{\"type\":\"" { next }
@@ -482,13 +643,22 @@ type == "run" {
   runhost = field(text(get(run, "host"))); runid = field(text(get(run, "id"))); runstart = field(text(get(run, "start")))
   next
 }
-type == "finding" { seen = 1; if (fmt == "csv") csv_finding($0); else sarif_finding($0); next }
-type == "skip"    { if (fmt == "sarif") sarif_skip($0); next }
+type == "finding" {
+  seen = 1
+  if (fmt == "csv") csv_finding($0)
+  else if (fmt == "xml") xml_finding($0)
+  else if (fmt == "compliance") comp_finding($0)
+  else sarif_finding($0)
+  next
+}
+type == "skip"    { if (fmt == "sarif") sarif_skip($0); else if (fmt == "xml") xml_skip($0); next }
 type == "summary" { summary = $0; next }
 END {
   if (failed) exit 2
   if (!seen) { complain("no run and no finding in the report: not a Tigris JSON Lines report?"); exit 2 }
   if (fmt == "sarif") { sarif_run(); printf "\n]}\n" }
+  else if (fmt == "xml") xml_emit()
+  else if (fmt == "compliance") comp_emit()
 }' < "$report" > "$tmp"
 st=$?
 [ $st -eq 0 ] || { [ $st -eq 2 ] || echo "tigris-export: awk failed ($st)" >&2; exit 2; }

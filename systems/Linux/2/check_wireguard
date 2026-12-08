@@ -1,0 +1,79 @@
+#!/bin/sh
+#
+#     tigris - a security auditor for Linux, descended from TIGER
+#     Copyright (C) 2026 Andrei Trimbitas
+#
+#    This program is free software; you can redistribute it and/or modify
+#    it under the terms of the GNU General Public License as published by
+#    the Free Software Foundation; either version 2, or (at your option)
+#    any later version.
+#
+#    This program is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU General Public License for more details.
+#
+#     Please see the file `COPYING' for the complete copyright notice.
+#
+# check_wireguard: WireGuard VPN configuration permissions:
+#   wgrd001f - /etc/wireguard/*.conf containing a PrivateKey is readable past root
+#   wgrd002w - /etc/wireguard/*.conf is writable by group or others
+#
+# References:
+#   wg(8), wg-quick(8)
+#
+# Tigris: offline
+#   reads /etc/wireguard/*.conf inside the root.
+#
+#-----------------------------------------------------------------------------
+TigrisInstallDir='.'
+basedir=${TIGERHOMEDIR:=$TigrisInstallDir}
+for parm
+do
+   case $parm in
+   -B) basedir=$2; break;;
+   esac
+done
+[ ! -r $basedir/config ] && {
+  echo "--ERROR-- [init002e] No 'config' file in \`$basedir'."
+  exit 1
+}
+. $basedir/config
+. $BASEDIR/initdefs
+
+[ "$Tigris_TESTMODE" = 'Y' ] && {
+  haveallcmds AWK GREP LS || exit 1
+  haveallfiles BASEDIR WORKDIR || exit 1
+  echo "--CONFIG-- [init003c] $0: Configuration ok..."
+  exit 0
+}
+
+haveallcmds AWK GREP LS || exit 1
+
+wgdir=`rootfile /etc/wireguard`
+[ -d "$wgdir" ] || exit 0
+
+confs=`rootls /etc/wireguard 2>/dev/null | $GREP '\.conf$'`
+[ -n "$confs" ] || exit 0
+
+echo
+echo "# Checking WireGuard configuration permissions..."
+
+printf '%s\n' "$confs" | while IFS= read -r sysf
+do
+  h=`rootfile "$sysf"`
+  [ -f "$h" ] || continue
+  mode=`$LS -ln "$h" 2>/dev/null | $AWK '{ print $1 }'`
+  case "$mode" in
+    ?????w*|????????w*)
+      message WARN wgrd002w "Run 'chmod 600 $sysf' and 'chown root:root $sysf'." "\`$sysf' is writable by group or others ($mode): local users can alter WireGuard peers, routes or PostUp commands." ;;
+  esac
+  if $GREP -qi '^[[:space:]]*PrivateKey[[:space:]]*=' "$h" 2>/dev/null; then
+    case "$mode" in
+      ????r*|???????r*)
+        message FAIL wgrd001f "Run 'chmod 600 $sysf' and rotate the exposed WireGuard private key if local users had access." "\`$sysf' holds a WireGuard PrivateKey and is readable past root ($mode): local users can read the tunnel key." ;;
+    esac
+  fi
+done
+
+exit 0

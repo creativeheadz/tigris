@@ -1,0 +1,9 @@
+Id: wgrd001f
+Severity: FAIL
+Category: network
+Check: check_wireguard
+Fix: Run 'chmod 600 /etc/wireguard/*.conf' (chown root:root) and rotate the exposed WireGuard private key.
+References: wg(8); wg-quick(8)
+Controls: CIS 3.3, 3.10; NIST AC-3, SC-12; ISO 8.3, 8.24; CE Secure configuration
+
+A WireGuard configuration file containing a PrivateKey is readable by group or others. Any local user who reads the private key can impersonate this host on the VPN or decrypt captured handshakes.

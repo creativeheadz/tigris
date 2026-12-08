@@ -1,0 +1,109 @@
+#!/bin/sh
+#
+#     tigris - a security auditor for Linux, descended from TIGER
+#     Copyright (C) 2026 Andrei Trimbitas
+#
+#    This program is free software; you can redistribute it and/or modify
+#    it under the terms of the GNU General Public License as published by
+#    the Free Software Foundation; either version 2, or (at your option)
+#    any later version.
+#
+#    This program is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU General Public License for more details.
+#
+#     Please see the file `COPYING' for the complete copyright notice.
+#
+# check_ssh_keys: authorized_keys hygiene for root and local users:
+#   sshk001w - deprecated DSA (ssh-dss) key in authorized_keys
+#   sshk002w - .ssh directory or authorized_keys writable by group or others
+#   sshk003i - unrestricted key(s) in /root/.ssh/authorized_keys (no from= or command=)
+#
+# References:
+#   sshd(8), sshd_config(5), authorized_keys(5)
+#
+# Tigris: offline
+#   reads /etc/passwd and each account's .ssh/authorized_keys inside the root.
+#
+#-----------------------------------------------------------------------------
+TigrisInstallDir='.'
+basedir=${TIGERHOMEDIR:=$TigrisInstallDir}
+for parm
+do
+   case $parm in
+   -B) basedir=$2; break;;
+   esac
+done
+[ ! -r $basedir/config ] && {
+  echo "--ERROR-- [init002e] No 'config' file in \`$basedir'."
+  exit 1
+}
+. $basedir/config
+. $BASEDIR/initdefs
+
+[ "$Tigris_TESTMODE" = 'Y' ] && {
+  haveallcmds AWK LS || exit 1
+  haveallfiles BASEDIR WORKDIR || exit 1
+  echo "--CONFIG-- [init003c] $0: Configuration ok..."
+  exit 0
+}
+
+haveallcmds AWK LS || exit 1
+
+passwd_h=`rootfile /etc/passwd`
+[ -f "$passwd_h" ] || exit 0
+
+echo
+echo "# Checking SSH authorized_keys hygiene..."
+
+$AWK -F: 'NF >= 6 && $6 ~ /^\// && !seen[$6]++ { print $1 "\t" $6 }' "$passwd_h" 2>/dev/null |
+while IFS='	' read -r user home
+do
+  sshdir="$home/.ssh"
+  sshdir_h=`rootfile "$sshdir"`
+  [ -d "$sshdir_h" ] || continue
+
+  dmode=`$LS -ldn "$sshdir_h" 2>/dev/null | $AWK '{ print $1 }'`
+  case "$dmode" in
+    ?????w*|????????w*)
+      message WARN sshk002w "Run 'chmod 700 $sshdir' so only $user can modify SSH keys." "\`$sshdir' is writable by group or others ($dmode): another local user can plant authorized_keys for $user." ;;
+  esac
+
+  for akname in authorized_keys authorized_keys2
+  do
+    ak="$sshdir/$akname"
+    ak_h=`rootfile "$ak"`
+    [ -f "$ak_h" ] || continue
+    fmode=`$LS -ln "$ak_h" 2>/dev/null | $AWK '{ print $1 }'`
+    case "$fmode" in
+      ?????w*|????????w*)
+        message WARN sshk002w "Run 'chmod 600 $ak' so only $user can edit it." "\`$ak' is writable by group or others ($fmode): another local user can add SSH keys to log in as $user." ;;
+    esac
+
+    facts=`$AWK -v isroot="$user" '
+      /^[ \t]*#/ || /^[ \t]*$/ { next }
+      {
+        if ($0 ~ /(^|[ \t])ssh-dss([ \t]|$)/) dsa++
+        if (isroot == "root") {
+          if ($0 ~ /(^|[ \t])(ssh-|ecdsa-|sk-)/ && $0 !~ /(^|[ \t,])(from|command)=/) unres++
+        }
+      }
+      END {
+        if (dsa > 0) print "dsa " dsa
+        if (unres > 0) print "unres " unres
+      }' "$ak_h" 2>/dev/null`
+    case "$facts" in
+      *"dsa "*)
+        n=`printf '%s\n' "$facts" | $AWK '$1 == "dsa" { print $2 }'`
+        message WARN sshk001w "Replace the DSA key(s) in $ak with Ed25519 (ssh-ed25519) or RSA >= 3072 bits." "\`$ak' contains $n deprecated DSA (ssh-dss) key(s): DSA is cryptographically weak and removed from modern OpenSSH." ;;
+    esac
+    case "$facts" in
+      *"unres "*)
+        n=`printf '%s\n' "$facts" | $AWK '$1 == "unres" { print $2 }'`
+        message INFO sshk003i "Restrict root SSH keys in $ak with from=\"...\" or command=\"...\" options, or log in as a regular user and use sudo." "\`$ak' holds $n unrestricted root SSH key(s) with no from= or command= restriction." ;;
+    esac
+  done
+done
+
+exit 0

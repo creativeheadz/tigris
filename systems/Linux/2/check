@@ -146,6 +146,18 @@ SYSTEMDIR=$BASEDIR/systems/Linux/2
   skip_check $SYSTEMDIR/check_modules || $SYSTEMDIR/check_modules
 }
 
+[ "$Tigris_Check_SSH_KEYS" != 'N' ] && {
+  skip_check $SYSTEMDIR/check_ssh_keys || $SYSTEMDIR/check_ssh_keys
+}
+
+[ "$Tigris_Check_WIREGUARD" != 'N' ] && {
+  skip_check $SYSTEMDIR/check_wireguard || $SYSTEMDIR/check_wireguard
+}
+
+[ "$Tigris_Check_K8S" != 'N' ] && {
+  skip_check $SYSTEMDIR/check_k8s || $SYSTEMDIR/check_k8s
+}
+
 [ "$Tigris_Check_SYSTEMD" != 'N' ] && {
   skip_check $SYSTEMDIR/check_systemd || $SYSTEMDIR/check_systemd
 }

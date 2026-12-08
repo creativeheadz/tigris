@@ -1,0 +1,121 @@
+name: 'Tigris Security Audit'
+description: 'Audit a Linux host or offline rootfs (--root) with Tigris, export SARIF 2.1.0 and compliance rollup, and optionally upload to GitHub Code Scanning.'
+author: 'Andrei Trimbitas'
+branding:
+  icon: 'shield'
+  color: 'orange'
+
+inputs:
+  root:
+    description: 'Path to an offline rootfs or exported container filesystem to audit with --root. Leave empty to audit the runner host.'
+    required: false
+    default: ''
+  profile:
+    description: 'Tigris profile overlay (quick, server, desktop, container).'
+    required: false
+    default: 'quick'
+  identity:
+    description: 'Scan identity token written into the run record (e.g. ci, pr, nightly).'
+    required: false
+    default: 'ci'
+  sarif-file:
+    description: 'Output path for the SARIF 2.1.0 report.'
+    required: false
+    default: 'tigris-results.sarif'
+  compliance-summary:
+    description: 'Write a Tigris compliance rollup (CIS v8, NIST 800-53, ISO 27001, UK Cyber Essentials) to GITHUB_STEP_SUMMARY.'
+    required: false
+    default: 'true'
+  upload-sarif:
+    description: 'Upload the SARIF 2.1.0 report to GitHub Code Scanning via github/codeql-action/upload-sarif.'
+    required: false
+    default: 'false'
+  fail-on:
+    description: 'Fail the step when findings reach this severity: none, alert (5), fail (4), warn (3).'
+    required: false
+    default: 'fail'
+
+outputs:
+  sarif-file:
+    description: 'Path to the generated SARIF 2.1.0 file.'
+    value: ${{ steps.audit.outputs.sarif_file }}
+  jsonl-file:
+    description: 'Path to the generated Tigris schema v1 JSON Lines report.'
+    value: ${{ steps.audit.outputs.jsonl_file }}
+  exit-code:
+    description: 'Raw Tigris exit status (0 clean, 2 skip/error, 3 WARN, 4 FAIL, 5 ALERT).'
+    value: ${{ steps.audit.outputs.exit_code }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run Tigris audit
+      id: audit
+      shell: sh
+      env:
+        INPUT_ROOT: ${{ inputs.root }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_IDENTITY: ${{ inputs.identity }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_COMPLIANCE: ${{ inputs.compliance-summary }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -u
+        out_dir="${RUNNER_TEMP:-/tmp}/tigris-action-out"
+        work_dir="${RUNNER_TEMP:-/tmp}/tigris-action-work"
+        mkdir -p "$out_dir" "$work_dir"
+        chmod 700 "$out_dir" "$work_dir"
+
+        # Tigris refuses a group/world-writable checkout directory
+        chmod -R go-w "${{ github.action_path }}"
+
+        set -- -q -B "${{ github.action_path }}" -l "$out_dir" -w "$work_dir"
+        if [ -n "$INPUT_PROFILE" ] && [ "$INPUT_PROFILE" != "full" ]; then
+          set -- "$@" --profile "$INPUT_PROFILE"
+        fi
+        if [ -n "$INPUT_IDENTITY" ]; then
+          set -- "$@" --identity "$INPUT_IDENTITY"
+        fi
+        if [ -n "$INPUT_ROOT" ]; then
+          set -- "$@" --root "$INPUT_ROOT"
+        fi
+
+        rc=0
+        sh "${{ github.action_path }}/tigris" "$@" || rc=$?
+
+        jsonl=""
+        for f in "$out_dir"/security.report.*.jsonl; do
+          [ -f "$f" ] && jsonl="$f"
+        done
+        if [ -z "$jsonl" ]; then
+          echo "::error::Tigris did not produce a JSONL report (exit $rc)"
+          exit 1
+        fi
+
+        sh "${{ github.action_path }}/tigris-export" -f sarif -o "$INPUT_SARIF_FILE" "$jsonl"
+
+        if [ "$INPUT_COMPLIANCE" = "true" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          sh "${{ github.action_path }}/tigris-export" -f compliance "$jsonl" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        echo "sarif_file=$INPUT_SARIF_FILE" >> "$GITHUB_OUTPUT"
+        echo "jsonl_file=$jsonl" >> "$GITHUB_OUTPUT"
+        echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+
+        threshold=99
+        case "$INPUT_FAIL_ON" in
+          warn)  threshold=3 ;;
+          fail)  threshold=4 ;;
+          alert) threshold=5 ;;
+          none)  threshold=99 ;;
+        esac
+        if [ "$rc" -eq 1 ] || [ "$rc" -ge "$threshold" ]; then
+          echo "::error::Tigris audit exited with code $rc (threshold: $INPUT_FAIL_ON)"
+          exit "$rc"
+        fi
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: inputs.upload-sarif == 'true' && always() && steps.audit.outputs.sarif_file != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.audit.outputs.sarif_file }}

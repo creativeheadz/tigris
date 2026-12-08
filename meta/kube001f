@@ -1,0 +1,9 @@
+Id: kube001f
+Severity: FAIL
+Category: containers
+Check: check_k8s
+Fix: Run 'chmod 600' (chown root:root) on the kubeconfig file.
+References: CIS Kubernetes Benchmark; k3s(1)
+Controls: CIS 3.3, 4.1, 5.4; NIST AC-3, AC-6, IA-2, SC-12; ISO 8.2, 8.3, 8.9, 8.24; CE Secure configuration, User access control
+
+A Kubernetes or k3s kubeconfig file (such as admin.conf, kubelet.conf or k3s.yaml) is readable or writable by everyone. Any local user can read cluster credentials and take over the cluster.

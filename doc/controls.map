@@ -343,6 +343,11 @@ check:check_credentials.ps1 | 4.1, 5.2, 5.4      | AC-6, IA-5, SC-28        | 5.
 check:check_winrm_tls.ps1   | 3.10, 4.1, 4.8     | CM-7, SC-8, SC-13        | 8.9, 8.24           | Secure configuration
 check:check_tasks_autoruns.ps1 | 4.1, 5.4        | AC-6, CM-5               | 8.2, 8.9            | Secure configuration, Malware protection
 
+# ---- modern Linux checks (SSH keys, WireGuard, Kubernetes/k3s)
+check:check_ssh_keys        | 4.1, 5.4           | AC-3, IA-5, SC-13        | 8.2, 8.3, 8.24      | Secure configuration, User access control
+check:check_wireguard       | 3.3, 3.10          | AC-3, SC-12              | 8.3, 8.24           | Secure configuration
+check:check_k8s             | 3.3, 4.1, 5.4      | AC-3, AC-6, IA-2, SC-12  | 8.2, 8.3, 8.9, 8.24 | Secure configuration, User access control
+
 # Tigris's own messages (its configuration, the run, its helpers) are about
 # Tigris, not the system: check:config, check:initdefs, check:tiger,
 # check:tigris, check:tigris.ps1, check:gen_mounts, check:tigercron,

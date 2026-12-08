@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 122 check scripts, 686 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 125 check scripts, 694 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -79,7 +79,7 @@ Settled, so they do not have to be argued again:
 | Change over time     | `tigris-diff` and `tigris-accept`; `tigercron`                  | Mostly point-in-time                     |
 | Package integrity    | dpkg, rpm, apk, pacman, one finding id per kind of problem      | Limited                                  |
 | Offline audit        | `tigris --root`: every check reads an image except the ten that need the running system, nothing in it is run; a container image with every distribution's package tools | None |
-| Tests                | 122 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
+| Tests                | 124 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
 | Lynis parity         | Linux groups covered in Phase A (see below); macOS, BSD done; Solaris backlogged, AIX not planned | 43 test groups across Linux, macOS, BSD, Solaris |
 
 Lynis is broad, maintained and popular (16k GitHub stars). Tigris
@@ -914,19 +914,15 @@ probing, retired legacy, no copied code) stand over parity work.
 
 Not commitments. Written down so they are not lost.
 
-- **Notification**: a webhook that receives the summary, or the diff,
-  when a run ends. Off unless configured, in keeping with offline by
-  default.
-- **XML output**, generated from the JSON like the SARIF and CSV
-  `tigris-export` already writes, rather than written into the checks.
-- **Wegweiser**: the Linux agent runs Tigris on each endpoint next to
-  Lynis and ships the JSON; the schema and the `accepted` block are
-  designed for that. First real consumer of the contract.
-
 Shipped off this list: scan identities (`--identity`, `Tigris_Identity`,
-`tigris-diff` saying `identities_differ`), the SARIF and CSV export,
-and the fast path for large data disks (`Tigris_FSScan_SkipTypes`,
-`Tigris_FSScan_SkipMounts`).
+`tigris-diff` saying `identities_differ`), the SARIF, CSV, XML and
+compliance rollup exports (`tigris-export`), the fast path for large
+data disks (`Tigris_FSScan_SkipTypes`, `Tigris_FSScan_SkipMounts`),
+opt-in webhook notifications (`--webhook` / `Tigris_Webhook_URL`),
+first-class GitHub Action (`action.yml` for `--root` + SARIF Code
+Scanning), modern Linux checks (`check_ssh_keys`, `check_wireguard`,
+`check_k8s`), and Wegweiser integration (`wegweiser-agent` + Flask/Celery
+backend).
 
 ## Windows (after 4.0)
 

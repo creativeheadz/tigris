@@ -1,0 +1,121 @@
+#!/bin/sh
+#
+#     tigris - a security auditor for Linux, descended from TIGER
+#     Copyright (C) 2026 Andrei Trimbitas
+#
+#    This program is free software; you can redistribute it and/or modify
+#    it under the terms of the GNU General Public License as published by
+#    the Free Software Foundation; either version 2, or (at your option)
+#    any later version.
+#
+#    This program is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU General Public License for more details.
+#
+#     Please see the file `COPYING' for the complete copyright notice.
+#
+# check_k8s: Kubernetes and k3s node configuration posture:
+#   kube001f - admin/kubelet kubeconfig (admin.conf, kubelet.conf, k3s.yaml) world-readable
+#   kube002f - kubelet config enables anonymous auth or AlwaysAllow authorization
+#   kube003w - Kubernetes/k3s PKI private key readable past root
+#
+# References:
+#   CIS Kubernetes Benchmark; kubelet(1); k3s(1)
+#
+# Tigris: offline
+#   reads kubeconfigs, kubelet config and PKI key permissions inside the root.
+#
+#-----------------------------------------------------------------------------
+TigrisInstallDir='.'
+basedir=${TIGERHOMEDIR:=$TigrisInstallDir}
+for parm
+do
+   case $parm in
+   -B) basedir=$2; break;;
+   esac
+done
+[ ! -r $basedir/config ] && {
+  echo "--ERROR-- [init002e] No 'config' file in \`$basedir'."
+  exit 1
+}
+. $basedir/config
+. $BASEDIR/initdefs
+
+[ "$Tigris_TESTMODE" = 'Y' ] && {
+  haveallcmds AWK GREP LS || exit 1
+  haveallfiles BASEDIR WORKDIR || exit 1
+  echo "--CONFIG-- [init003c] $0: Configuration ok..."
+  exit 0
+}
+
+haveallcmds AWK GREP LS || exit 1
+
+found=
+for p in /etc/kubernetes /etc/rancher/k3s /var/lib/kubelet/config.yaml
+do
+  h=`rootfile "$p"`
+  [ -e "$h" ] && { found=1; break; }
+done
+[ -n "$found" ] || exit 0
+
+echo
+echo "# Checking Kubernetes / k3s node configuration..."
+
+for kc in /etc/kubernetes/admin.conf /etc/kubernetes/super-admin.conf \
+          /etc/kubernetes/kubelet.conf /etc/kubernetes/controller-manager.conf \
+          /etc/kubernetes/scheduler.conf /etc/rancher/k3s/k3s.yaml
+do
+  h=`rootfile "$kc"`
+  [ -f "$h" ] || continue
+  mode=`$LS -ln "$h" 2>/dev/null | $AWK '{ print $1 }'`
+  case "$mode" in
+    ???????r*|????????w*)
+      message FAIL kube001f "Run 'chmod 600 $kc' (chown root:root) so only root can read cluster credentials." "\`$kc' is world-accessible ($mode): any local user can read Kubernetes cluster credentials." ;;
+  esac
+done
+
+for kcfg in /var/lib/kubelet/config.yaml /etc/kubernetes/kubelet-config.yaml
+do
+  h=`rootfile "$kcfg"`
+  [ -f "$h" ] || continue
+  bad=`$AWK '
+    /^[ \t]*#/ { next }
+    { sub(/#.*$/, "") }
+    /^[ \t]*anonymous[ \t]*:/ { in_anon = 1; next }
+    /^[ \t]*authorization[ \t]*:/ { in_auth = 1; in_anon = 0; next }
+    /^[^ \t]/ { in_anon = 0; in_auth = 0 }
+    in_anon && /^[ \t]+enabled[ \t]*:[ \t]*true([ \t]*)$/ { anon = 1; in_anon = 0 }
+    in_auth && /^[ \t]+mode[ \t]*:[ \t]*AlwaysAllow([ \t]*)$/ { aa = 1; in_auth = 0 }
+    END {
+      out = ""
+      if (anon) out = out " anon"
+      if (aa) out = out " alwaysallow"
+      if (out != "") print out
+    }
+  ' "$h" 2>/dev/null`
+  case " $bad " in
+    *" anon "*)
+      message FAIL kube002f "Set authentication.anonymous.enabled: false in $kcfg and restart kubelet." "Kubelet enables anonymous authentication in \`$kcfg': unauthenticated callers can reach the kubelet API." ;;
+  esac
+  case " $bad " in
+    *" alwaysallow "*)
+      message FAIL kube002f "Set authorization.mode: Webhook in $kcfg and restart kubelet." "Kubelet uses authorization.mode: AlwaysAllow in \`$kcfg': every request to the kubelet API is authorized." ;;
+  esac
+done
+
+for pkidir in /etc/kubernetes/pki /etc/kubernetes/pki/etcd /var/lib/rancher/k3s/server/tls
+do
+  rootls "$pkidir" 2>/dev/null | $GREP '\.key$' | while IFS= read -r sysf
+  do
+    h=`rootfile "$sysf"`
+    [ -f "$h" ] || continue
+    mode=`$LS -ln "$h" 2>/dev/null | $AWK '{ print $1 }'`
+    case "$mode" in
+      ????r*|???????r*|?????w*|????????w*)
+        message WARN kube003w "Run 'chmod 600 $sysf' (chown root:root) to protect the cluster private key." "Kubernetes PKI private key \`$sysf' has loose permissions ($mode): local users can read or alter it." ;;
+    esac
+  done
+done
+
+exit 0

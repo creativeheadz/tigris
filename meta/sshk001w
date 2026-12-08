@@ -1,0 +1,9 @@
+Id: sshk001w
+Severity: WARN
+Category: ssh
+Check: check_ssh_keys
+Fix: Replace ssh-dss (DSA) keys in authorized_keys with ssh-ed25519 or RSA >= 3072 bits.
+References: sshd(8); authorized_keys(5); OpenSSH legacy deprecation
+Controls: CIS 4.1, 5.4; NIST AC-3, IA-5, SC-13; ISO 8.2, 8.3, 8.24; CE Secure configuration, User access control
+
+An authorized_keys file contains one or more deprecated DSA (ssh-dss) keys. DSA keys are limited to 1024 bits, weak against modern cryptanalysis, and removed from current OpenSSH.

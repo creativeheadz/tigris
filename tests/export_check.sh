@@ -308,7 +308,7 @@ sh "$X" -f sarif -o "$W/out.file" "$W/newer.jsonl" > "$W/newer.out" 2> "$W/newer
 : > "$W/empty.jsonl"
 sh "$X" -f sarif "$W/empty.jsonl" > "$W/empty.out" 2>/dev/null; st=$?
 [ $st -eq 2 ] && [ ! -s "$W/empty.out" ] && ok "an empty file is not a report: exit 2, nothing written" || bad "empty report: exit $st"
-sh "$X" -f xml "$R" > /dev/null 2>&1; s1=$?
+sh "$X" -f bogus "$R" > /dev/null 2>&1; s1=$?
 sh "$X" "$R" > /dev/null 2>&1; s2=$?
 sh "$X" -f csv "$W/nowhere.jsonl" > /dev/null 2>&1; s3=$?
 sh "$X" -f csv -z "$R" > /dev/null 2>&1; s4=$?
@@ -340,6 +340,34 @@ if [ $havepy = Y ]; then
   [ "$official" = Y ] && ok "validated against the official SARIF 2.1.0 schema ($SARIF_SCHEMA)" ||
     echo "skip the official SARIF 2.1.0 schema: set SARIF_SCHEMA to a copy of sarif-schema-2.1.0.json, with python3-jsonschema installed"
 fi
+
+# --- XML and compliance rollup ---
+sh "$X" -f xml "$R" > "$W/run.xml" 2> "$W/xml.err"
+[ $? -eq 0 ] && [ ! -s "$W/xml.err" ] && [ -s "$W/run.xml" ] &&
+  grep -q '^<tigris schema="1">' "$W/run.xml" &&
+  grep -q 'check="check_sudo"' "$W/run.xml" &&
+  ok "XML export produces structured document with findings and skips" || { bad "xml"; cat "$W/xml.err"; }
+if [ $havepy = Y ]; then
+  python3 - "$W/run.xml" <<'EOF' && ok "XML export parses cleanly with ElementTree" || bad "xml parse"
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+assert root.tag == "tigris" and root.attrib["schema"] == "1"
+run = root.find("run")
+assert run is not None and run.attrib["host"] == "box"
+findings = root.findall("findings/finding")
+assert len(findings) == 14
+skips = root.findall("skips/skip")
+assert len(skips) == 1 and skips[0].attrib["check"] == "check_sudo"
+EOF
+fi
+
+sh "$X" -f compliance "$R" > "$W/run.comp.md" 2> "$W/comp.err"
+[ $? -eq 0 ] && [ ! -s "$W/comp.err" ] &&
+  grep -q '^# Tigris Compliance Rollup' "$W/run.comp.md" &&
+  grep -q '^## CIS Controls v8' "$W/run.comp.md" &&
+  grep -q '| 4.1 | FAIL | 2 | 0 | 0 | fsys004a, ssh008w |' "$W/run.comp.md" &&
+  grep -q '| Secure configuration | FAIL | 2 | 0 | 0 | fsys004a, ssh008w |' "$W/run.comp.md" &&
+  ok "compliance rollup groups controls by framework with worst status and IDs" || { bad "compliance"; cat "$W/run.comp.md"; cat "$W/comp.err"; }
 
 [ $fail -eq 0 ] && echo "PASS" || { echo "--- stderr"; cat "$W"/*.err 2>/dev/null | head -20; echo FAIL; }
 exit $fail

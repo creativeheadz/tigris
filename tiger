@@ -827,6 +827,41 @@ noroot=`$GREP -c '^# Skipped [^:]*: it needs root' $logtmp 2>/dev/null`
         $BASEDIR/tigris-diff "$since_file" "$Tigris_JSON_File"
     fi
   }
+
+  # Opt-in webhook notification (off unless --webhook or Tigris_Webhook_URL
+  # is set): POSTs the diff JSON when --since ran, else {"run":...,"summary":...}.
+  webhook_url=${WEBHOOK_URL:-$Tigris_Webhook_URL}
+  if [ -n "$webhook_url" ] && [ -n "$Tigris_JSON_File" ] && [ -f "$Tigris_JSON_File" ]; then
+    case "$webhook_url" in
+      http://*|https://*)
+        wh_tmp="$WORKDIR/webhook.$$"
+        safe_temp "$wh_tmp"
+        if [ -n "$SINCE_RUN" ] && [ -n "$since_file" ]; then
+          $BASEDIR/tigris-diff -j "$since_file" "$Tigris_JSON_File" > "$wh_tmp" 2>/dev/null
+        else
+          wh_run=`$SED -n '1p' "$Tigris_JSON_File"`
+          wh_sum=`$SED -n '$p' "$Tigris_JSON_File"`
+          printf '{"run":%s,"summary":%s}\n' "$wh_run" "$wh_sum" > "$wh_tmp"
+        fi
+        if [ -n "$Tigris_Webhook_Cmd" ]; then
+          $Tigris_Webhook_Cmd "$webhook_url" < "$wh_tmp" >/dev/null 2>&1 ||
+            echo "tigris: webhook delivery failed ($webhook_url)" >&2
+        elif command -v curl >/dev/null 2>&1; then
+          curl -fsS --max-time 10 -H 'Content-Type: application/json' --data-binary @"$wh_tmp" "$webhook_url" >/dev/null 2>&1 ||
+            echo "tigris: webhook delivery failed ($webhook_url)" >&2
+        elif command -v wget >/dev/null 2>&1; then
+          wget -qO- --timeout=10 --header='Content-Type: application/json' --post-file="$wh_tmp" "$webhook_url" >/dev/null 2>&1 ||
+            echo "tigris: webhook delivery failed ($webhook_url)" >&2
+        else
+          echo "tigris: webhook skipped: neither curl nor wget is installed" >&2
+        fi
+        delete "$wh_tmp"
+        ;;
+      *)
+        echo "tigris: refusing webhook URL without http:// or https:// scheme" >&2
+        ;;
+    esac
+  fi
 }
 
 # Cleanup now before exiting

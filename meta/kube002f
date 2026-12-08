@@ -1,0 +1,9 @@
+Id: kube002f
+Severity: FAIL
+Category: containers
+Check: check_k8s
+Fix: Set authentication.anonymous.enabled: false and authorization.mode: Webhook in kubelet config.
+References: CIS Kubernetes Benchmark; kubelet(1)
+Controls: CIS 3.3, 4.1, 5.4; NIST AC-3, AC-6, IA-2, SC-12; ISO 8.2, 8.3, 8.9, 8.24; CE Secure configuration, User access control
+
+The kubelet configuration enables anonymous authentication or AlwaysAllow authorization. Unauthenticated callers who reach the kubelet API port can execute commands inside pods on this node.

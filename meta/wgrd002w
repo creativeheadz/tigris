@@ -1,0 +1,9 @@
+Id: wgrd002w
+Severity: WARN
+Category: network
+Check: check_wireguard
+Fix: Run 'chmod 600 /etc/wireguard/*.conf' (chown root:root).
+References: wg(8); wg-quick(8)
+Controls: CIS 3.3, 3.10; NIST AC-3, SC-12; ISO 8.3, 8.24; CE Secure configuration
+
+A WireGuard configuration file is writable by group or others. Local users can add rogue peers, alter AllowedIPs routes, or inject arbitrary root commands via PostUp/PreDown.
