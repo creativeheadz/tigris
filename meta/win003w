@@ -1,0 +1,9 @@
+Id: win003w
+Severity: WARN
+Category: intrusion
+Check: check_defender.ps1
+Fix: Update Microsoft Defender definitions ('Update-MpSignature') and check Windows Update / WSUS connectivity.
+References: Update-MpSignature; Get-MpComputerStatus
+Controls: CIS 10.1, 10.2; NIST SI-3; ISO 8.7; CE Malware protection
+
+Microsoft Defender antivirus signatures are more than seven days old. Stale definitions leave the host exposed to recently published malware families.

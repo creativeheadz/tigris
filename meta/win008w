@@ -1,0 +1,9 @@
+Id: win008w
+Severity: WARN
+Category: filesystem
+Check: check_bitlocker.ps1
+Fix: Enable or resume BitLocker on the OS volume ('Enable-BitLocker' or 'Resume-BitLocker').
+References: Get-BitLockerVolume; Microsoft BitLocker Drive Encryption
+Controls: CIS 3.6; NIST SC-28; ISO 8.24; CE Secure configuration
+
+BitLocker protection is off or suspended on the OS volume of a portable (battery-powered) Windows device. A lost or stolen laptop exposes all files, credentials and browser sessions on disk.

@@ -1,0 +1,9 @@
+Id: win012w
+Severity: WARN
+Category: accounts
+Check: check_accounts.ps1
+Fix: Disable the built-in Guest account ('Disable-LocalUser -Name Guest').
+References: Get-LocalUser; CIS Microsoft Windows Benchmark
+Controls: CIS 5.1, 5.2, 5.4; NIST AC-2, AC-6, AC-7, IA-5(1); ISO 5.16, 5.17, 8.2; CE User access control
+
+The built-in Guest account (RID 501) is enabled. Guest accounts allow unauthenticated or low-accountability local and network access and should remain disabled.

@@ -1,0 +1,9 @@
+Id: win028w
+Severity: WARN
+Category: logging
+Check: check_audit.ps1
+Fix: Increase the Security event log maximum size to at least 192 MB via Group Policy or wevtutil.
+References: Get-WinEvent; CIS Microsoft Windows Benchmark
+Controls: CIS 8.2, 8.3, 8.5; NIST AU-2, AU-4, AU-12; ISO 8.15
+
+The Security event log maximum size is below 64 MB. On busy systems a small Security log wraps in hours, erasing forensic evidence before it is collected.

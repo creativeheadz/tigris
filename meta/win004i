@@ -1,0 +1,9 @@
+Id: win004i
+Severity: INFO
+Category: intrusion
+Check: check_defender.ps1
+Fix: Enable cloud-delivered protection ('Set-MpPreference -MAPSReporting Advanced').
+References: Get-MpPreference; Microsoft Defender Cloud Protection
+Controls: CIS 10.1, 10.2; NIST SI-3; ISO 8.7; CE Malware protection
+
+Microsoft Defender cloud-delivered protection (MAPS) is disabled. Enabling it lets Defender query Microsoft's cloud telemetry for rapid blocking of newly seen threats.

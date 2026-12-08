@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 108 check scripts, 643 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 118 check scripts, 674 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -79,7 +79,7 @@ Settled, so they do not have to be argued again:
 | Change over time     | `tigris-diff` and `tigris-accept`; `tigercron`                  | Mostly point-in-time                     |
 | Package integrity    | dpkg, rpm, apk, pacman, one finding id per kind of problem      | Limited                                  |
 | Offline audit        | `tigris --root`: every check reads an image except the ten that need the running system, nothing in it is run; a container image with every distribution's package tools | None |
-| Tests                | 121 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
+| Tests                | 122 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
 | Lynis parity         | Linux groups covered in Phase A (see below); macOS, BSD done; Solaris backlogged, AIX not planned | 43 test groups across Linux, macOS, BSD, Solaris |
 
 Lynis is broad, maintained and popular (16k GitHub stars). Tigris
@@ -934,12 +934,22 @@ Windows has nothing like Lynis or TIGER in the open: HardeningKitty checks
 settings against CIS and Microsoft baselines, and the rest is commercial.
 Tigris's shell code cannot run on a Windows host, but after 4.0 the parts
 that matter are language-neutral: the finding ids and metadata, the JSON
-schema, the compliance mapping and the explanations. A `tigris.ps1`
-engine implements the same spec in PowerShell, using WMI and CIM, the
-registry, the event log, `Get-Hotfix`, `auditpol`, `secedit` and
-Defender's APIs, and emits the same JSON: one report format, one set of
-ids, one `tigris explain`, two engines. It starts once the 4.0 schema is
-stable, so it is built against a fixed contract.
+schema, the compliance mapping and the explanations.
+
+- [x] **Initial `windows/tigris.ps1` engine (8 December 2026):** pure
+  PowerShell 5.1+, zero dependencies, read-only and offline by default,
+  emitting the exact same `schema: 1` JSON Lines report, `meta/win*`
+  explanations (`.\windows\tigris.ps1 explain ID`), `tigris.accepted`
+  support, transparent 0–100 score, and exit codes (`0/2/3/4/5`). Ten
+  modular checks under `windows/checks/` (`win001f`–`win031e`):
+  Microsoft Defender, Windows Firewall, BitLocker, UAC, local accounts
+  and password/lockout policy, SMBv1/SMB signing/RDP NLA, Windows
+  Updates and pending reboot, Secure Boot/VBS/PowerShell v2/Script
+  Block Logging, Advanced Audit Policy and Security event log sizing,
+  unquoted service paths and legacy services. Deterministic JSON
+  fixtures in `tests/fixtures/windows/` validated by `tests/windows_check.sh`.
+- [ ] Real-host Windows 11 / Server 2022 field pass and deeper checks
+  (ASR rules, LAPS, WinRM/TLS, scheduled tasks, registry autoruns).
 
 ## Engineering, ongoing
 

@@ -1,0 +1,8 @@
+Id: win031e
+Severity: ERROR
+Category: tigris
+Check: tigris.ps1
+Fix: Inspect the exception detail in the report and re-run with Administrator privileges if required.
+References: windows/tigris.ps1
+
+A Windows check script raised an unhandled error during execution and did not complete. Its findings may be missing from this run.

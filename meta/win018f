@@ -1,0 +1,9 @@
+Id: win018f
+Severity: FAIL
+Category: network
+Check: check_smb_rdp.ps1
+Fix: Require Network Level Authentication (UserAuthentication=1 under RDP-Tcp).
+References: Microsoft Remote Desktop Services NLA documentation
+Controls: CIS 4.1, 4.8; NIST CM-7, SC-8; ISO 8.9, 8.24; CE Secure configuration
+
+Remote Desktop (RDP) is enabled without Network Level Authentication (NLA). Attackers can reach the Windows login session and pre-authentication RDP stack without authenticating first.

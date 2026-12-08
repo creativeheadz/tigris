@@ -1,0 +1,9 @@
+Id: win006f
+Severity: FAIL
+Category: firewall
+Check: check_firewall.ps1
+Fix: Enable the disabled Windows Defender Firewall profile ('Set-NetFirewallProfile -Profile <Name> -Enabled True').
+References: Get-NetFirewallProfile; Windows Defender Firewall
+Controls: CIS 4.4, 4.5; NIST SC-7; ISO 8.20; CE Firewalls
+
+Windows Defender Firewall is disabled on one or more profiles (Domain, Private, or Public). Any listening service on that network profile is exposed without host firewall filtering.

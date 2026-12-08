@@ -1,0 +1,9 @@
+Id: win014w
+Severity: WARN
+Category: accounts
+Check: check_accounts.ps1
+Fix: Review local Administrators membership ('Get-LocalGroupMember -Group Administrators') and remove unnecessary accounts.
+References: Get-LocalGroupMember; CIS Microsoft Windows Benchmark
+Controls: CIS 5.1, 5.2, 5.4; NIST AC-2, AC-6, AC-7, IA-5(1); ISO 5.16, 5.17, 8.2; CE User access control
+
+More than two accounts belong to the local Administrators group. Minimizing local administrator membership reduces lateral movement and privilege escalation blast radius.

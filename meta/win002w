@@ -1,0 +1,9 @@
+Id: win002w
+Severity: WARN
+Category: intrusion
+Check: check_defender.ps1
+Fix: Enable Tamper Protection in Windows Security or Microsoft Intune.
+References: Microsoft Defender Tamper Protection documentation
+Controls: CIS 10.1, 10.2; NIST SI-3; ISO 8.7; CE Malware protection
+
+Microsoft Defender Tamper Protection is disabled. Without it, malware or an attacker with local administrator privileges can disable real-time protection, exclusions, or cloud blocking.

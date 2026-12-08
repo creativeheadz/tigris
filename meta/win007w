@@ -1,0 +1,9 @@
+Id: win007w
+Severity: WARN
+Category: firewall
+Check: check_firewall.ps1
+Fix: Set default inbound action to Block ('Set-NetFirewallProfile -Profile <Name> -DefaultInboundAction Block').
+References: Get-NetFirewallProfile; Windows Defender Firewall
+Controls: CIS 4.4, 4.5; NIST SC-7; ISO 8.20; CE Firewalls
+
+An active Windows Defender Firewall profile has its default inbound action set to Allow. Unsolicited inbound connections are permitted unless explicitly blocked.

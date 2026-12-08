@@ -1,0 +1,9 @@
+Id: win027w
+Severity: WARN
+Category: logging
+Check: check_audit.ps1
+Fix: Enable Success/Failure auditing for Logon, Account Lockout, User Account Management, Audit Policy Change and Process Creation.
+References: auditpol(1); Microsoft Advanced Audit Policy Configuration
+Controls: CIS 8.2, 8.3, 8.5; NIST AU-2, AU-4, AU-12; ISO 8.15
+
+One or more critical Windows Advanced Audit Policy subcategories are set to No Auditing. Without these events, intrusion investigation and lateral movement detection are blind.

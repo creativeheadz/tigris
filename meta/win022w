@@ -1,0 +1,9 @@
+Id: win022w
+Severity: WARN
+Category: packages
+Check: check_updates.ps1
+Fix: Set the Windows Update service (wuauserv) startup type to Manual or Automatic.
+References: Win32_Service wuauserv; Windows Update
+Controls: CIS 7.3, 7.4; NIST SI-2; ISO 8.8; CE Security update management
+
+The Windows Update service (wuauserv) is disabled. Security updates will not be downloaded or installed automatically.

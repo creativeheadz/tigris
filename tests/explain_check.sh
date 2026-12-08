@@ -50,7 +50,7 @@ cd "$TIGER" || exit 1
 ls meta | sort > "$W/explained.txt"
 [ -s "$W/explained.txt" ] || { bad "no meta files"; exit 1; }
 # util/mksite builds the website: its CSS colours have the shape of ids
-CODE="tiger tigris tigercron tigris-accept tigris-diff config initdefs util scripts systems/Linux/2 systems/MacOSX/default systems/FreeBSD/default systems/SunOS/default"
+CODE="tiger tigris tigercron tigris-accept tigris-diff config initdefs util scripts systems/Linux/2 systems/MacOSX/default systems/FreeBSD/default systems/SunOS/default windows/tigris.ps1 windows/checks"
 # shellcheck disable=SC2086
 grep -r "" $CODE 2>/dev/null \
   | grep -v "^[^:]*:[ 	]*#" \

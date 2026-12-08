@@ -1,0 +1,9 @@
+Id: win001f
+Severity: FAIL
+Category: intrusion
+Check: check_defender.ps1
+Fix: Enable Microsoft Defender real-time protection ('Set-MpPreference -DisableRealtimeMonitoring $false') or verify a supported AV is active.
+References: Get-MpComputerStatus; Microsoft Defender Antivirus documentation
+Controls: CIS 10.1, 10.2; NIST SI-3; ISO 8.7; CE Malware protection
+
+Microsoft Defender real-time protection is disabled and no third-party antivirus product was detected in SecurityCenter2. Without real-time scanning, malicious binaries and scripts execute uninspected.

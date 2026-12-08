@@ -1,0 +1,9 @@
+Id: win021w
+Severity: WARN
+Category: packages
+Check: check_updates.ps1
+Fix: Run Windows Update or check WSUS / Intune patch compliance.
+References: Get-HotFix; Windows Update
+Controls: CIS 7.3, 7.4; NIST SI-2; ISO 8.8; CE Security update management
+
+No Windows hotfix has been installed in more than 90 days. Monthly cumulative updates carry critical security fixes; check whether patching is stalled.

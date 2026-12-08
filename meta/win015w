@@ -1,0 +1,9 @@
+Id: win015w
+Severity: WARN
+Category: accounts
+Check: check_accounts.ps1
+Fix: Set minimum password length to at least 12 and configure an account lockout threshold (e.g. 5 invalid attempts).
+References: net accounts; Windows Security Policy
+Controls: CIS 5.1, 5.2, 5.4; NIST AC-2, AC-6, AC-7, IA-5(1); ISO 5.16, 5.17, 8.2; CE User access control
+
+Local account policy either permits passwords shorter than 8 characters or disables account lockout (LockoutThreshold=0), leaving local accounts exposed to online password guessing.

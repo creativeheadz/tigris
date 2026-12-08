@@ -51,7 +51,7 @@ cd "$T" || exit 2
 nids=`ls meta | grep -c '^[a-z][a-z]*[0-9][0-9][0-9][acefiw]$'`
 nsuites=`ls tests/*_check.sh 2>/dev/null | wc -l | tr -d ' '`
 nchecks=`ls scripts/check_* systems/Linux/2/check_* systems/MacOSX/default/check_* \
-  systems/FreeBSD/default/check_* systems/SunOS/default/check_* 2>/dev/null | wc -l | tr -d ' '`
+  systems/FreeBSD/default/check_* systems/SunOS/default/check_* windows/checks/check_*.ps1 2>/dev/null | wc -l | tr -d ' '`
 # category counts, "name count" a line, from each file's header (it ends
 # at the first blank line)
 cats=`$AWK 'FNR == 1 { head = 1 } /^$/ { head = 0 } head && /^Category: / { c[$2]++ }

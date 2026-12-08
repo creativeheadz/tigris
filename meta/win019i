@@ -1,0 +1,9 @@
+Id: win019i
+Severity: INFO
+Category: network
+Check: check_smb_rdp.ps1
+Fix: Restrict RDP (TCP 3389) to management networks or VPN and enforce MFA.
+References: Microsoft Remote Desktop Services security
+Controls: CIS 4.1, 4.8; NIST CM-7, SC-8; ISO 8.9, 8.24; CE Secure configuration
+
+Remote Desktop (RDP) is enabled on this host. Confirm that TCP 3389 is not exposed to untrusted networks and is gated by VPN or RD Gateway with MFA.

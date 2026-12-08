@@ -1,0 +1,9 @@
+Id: win017w
+Severity: WARN
+Category: network
+Check: check_smb_rdp.ps1
+Fix: Require SMB server signing ('Set-SmbServerConfiguration -RequireSecuritySignature $true -Force').
+References: Get-SmbServerConfiguration; Microsoft SMB signing
+Controls: CIS 4.1, 4.8; NIST CM-7, SC-8; ISO 8.9, 8.24; CE Secure configuration
+
+SMB server signing is not required. Without required signing, SMB sessions are vulnerable to NTLM relay and man-in-the-middle tampering.

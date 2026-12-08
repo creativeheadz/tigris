@@ -1,0 +1,9 @@
+Id: win005w
+Severity: WARN
+Category: intrusion
+Check: check_defender.ps1
+Fix: Start the WinDefend service or verify that an active endpoint antivirus product is running.
+References: Get-Service WinDefend; SecurityCenter2 AntiVirusProduct
+Controls: CIS 10.1, 10.2; NIST SI-3; ISO 8.7; CE Malware protection
+
+The Microsoft Defender Antivirus service (WinDefend) is not running and no third-party antivirus product was found in SecurityCenter2.

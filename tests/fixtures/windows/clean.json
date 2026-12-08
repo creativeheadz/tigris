@@ -1,0 +1,68 @@
+{
+  "is_admin": true,
+  "host": {
+    "name": "WIN-CLEAN-01",
+    "os": "Windows",
+    "release": "Microsoft Windows 11 Pro (10.0.26100)",
+    "arch": "AMD64"
+  },
+  "defender": {
+    "service_running": true,
+    "realtime_enabled": true,
+    "tamper_protected": true,
+    "signature_age_days": 1,
+    "maps_reporting": 2,
+    "third_party_av": []
+  },
+  "firewall": [
+    { "name": "Domain",  "enabled": true, "default_inbound": "Block" },
+    { "name": "Private", "enabled": true, "default_inbound": "Block" },
+    { "name": "Public",  "enabled": true, "default_inbound": "Block" }
+  ],
+  "bitlocker": {
+    "mount_point": "C:",
+    "protection_status": "On",
+    "volume_status": "FullyEncrypted",
+    "has_battery": true
+  },
+  "uac": {
+    "enable_lua": 1,
+    "consent_prompt_behavior_admin": 2,
+    "prompt_on_secure_desktop": 1
+  },
+  "accounts": {
+    "users": [
+      { "name": "Administrator", "sid": "S-1-5-21-1-500", "enabled": false, "password_required": true },
+      { "name": "Guest",         "sid": "S-1-5-21-1-501", "enabled": false, "password_required": true },
+      { "name": "andrei",        "sid": "S-1-5-21-1-1001", "enabled": true, "password_required": true }
+    ],
+    "administrators": ["Administrator", "andrei"],
+    "min_password_length": 14,
+    "lockout_threshold": 5
+  },
+  "smb_rdp": {
+    "smb1_enabled": false,
+    "smb_signing_required": true,
+    "rdp_enabled": false,
+    "rdp_nla_required": true
+  },
+  "updates": {
+    "reboot_pending": false,
+    "last_hotfix_days": 12,
+    "wuauserv_startmode": "Manual"
+  },
+  "boot_kernel": {
+    "secure_boot": "on",
+    "vbs_running": true,
+    "powershell_v2": false,
+    "scriptblock_logging": true
+  },
+  "audit": {
+    "disabled_subcategories": [],
+    "security_log_max_mb": 192
+  },
+  "services": [
+    { "name": "RemoteRegistry", "state": "Stopped", "start_mode": "Disabled", "path_name": "C:\\Windows\\System32\\svchost.exe -k localService" },
+    { "name": "CustomAgent",    "state": "Running", "start_mode": "Auto",     "path_name": "\"C:\\Program Files\\Vendor App\\agent.exe\" --run" }
+  ]
+}

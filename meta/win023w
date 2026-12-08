@@ -1,0 +1,9 @@
+Id: win023w
+Severity: WARN
+Category: boot
+Check: check_boot_kernel.ps1
+Fix: Enable UEFI Secure Boot in the system firmware settings.
+References: Confirm-SecureBootUEFI; Microsoft Secure Boot
+Controls: CIS 4.1, 4.8; NIST CM-6, CM-7, SI-7(9); ISO 8.9; CE Secure configuration
+
+UEFI Secure Boot is disabled. Without Secure Boot, unsigned bootloaders or rootkits can execute before the Windows kernel loads.

@@ -1,0 +1,9 @@
+Id: win020w
+Severity: WARN
+Category: packages
+Check: check_updates.ps1
+Fix: Reboot the host to finish applying installed Windows updates.
+References: Windows Update; Component Based Servicing
+Controls: CIS 7.3, 7.4; NIST SI-2; ISO 8.8; CE Security update management
+
+Windows reports a pending reboot (RebootRequired / RebootPending). Installed kernel and system library security fixes do not take effect until the machine restarts.

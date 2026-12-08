@@ -1,0 +1,9 @@
+Id: win016f
+Severity: FAIL
+Category: network
+Check: check_smb_rdp.ps1
+Fix: Disable SMBv1 ('Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force') and remove the FS-SMB1 feature.
+References: Get-SmbServerConfiguration; Microsoft SMBv1 deprecation
+Controls: CIS 4.1, 4.8; NIST CM-7, SC-8; ISO 8.9, 8.24; CE Secure configuration
+
+The legacy SMBv1 protocol is enabled. SMBv1 lacks modern cryptographic signing/encryption and has been the vector for wormable remote code execution flaws.

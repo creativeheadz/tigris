@@ -1,0 +1,9 @@
+Id: win009i
+Severity: INFO
+Category: filesystem
+Check: check_bitlocker.ps1
+Fix: Consider enabling BitLocker on the OS volume to protect data at rest.
+References: Get-BitLockerVolume; Microsoft BitLocker Drive Encryption
+Controls: CIS 3.6; NIST SC-28; ISO 8.24; CE Secure configuration
+
+BitLocker protection is off or suspended on the OS volume of this desktop or server. Enabling full-disk encryption protects data at rest against physical theft or retired-disk recovery.
