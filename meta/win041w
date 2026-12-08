@@ -1,0 +1,9 @@
+Id: win041w
+Severity: WARN
+Category: network
+Check: check_winrm_tls.ps1
+Fix: Disable legacy SSL 2.0/3.0 and TLS 1.0/1.1 under HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols.
+References: Microsoft TLS registry settings (Schannel); RFC 8996
+Controls: CIS 3.10, 4.1, 4.8; NIST CM-7, SC-8, SC-13; ISO 8.9, 8.24; CE Secure configuration
+
+One or more deprecated SSL or TLS server protocols (SSL 2.0, SSL 3.0, TLS 1.0, TLS 1.1) are explicitly enabled in Schannel. Deprecated protocols are vulnerable to downgrade and cryptographic attacks.

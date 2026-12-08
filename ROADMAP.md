@@ -71,7 +71,7 @@ Settled, so they do not have to be argued again:
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
-| Checks               | 118 check scripts, 674 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
+| Checks               | 122 check scripts, 686 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
 | Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
@@ -948,8 +948,13 @@ schema, the compliance mapping and the explanations.
   Block Logging, Advanced Audit Policy and Security event log sizing,
   unquoted service paths and legacy services. Deterministic JSON
   fixtures in `tests/fixtures/windows/` validated by `tests/windows_check.sh`.
-- [ ] Real-host Windows 11 / Server 2022 field pass and deeper checks
-  (ASR rules, LAPS, WinRM/TLS, scheduled tasks, registry autoruns).
+- [x] **Deepened Windows checks (8 December 2026):** four more modules
+  (`win032w`–`win043w`, 14 checks / 43 finding ids total): Defender ASR
+  rules and Network Protection (`check_asr.ps1`), WDigest/LSASS
+  RunAsPPL/NTLMv2/LAPS (`check_credentials.ps1`), WinRM encryption and
+  Schannel legacy TLS (`check_winrm_tls.ps1`), and privileged scheduled
+  tasks / suspicious Run/RunOnce autoruns (`check_tasks_autoruns.ps1`).
+- [ ] Real-host Windows 11 / Server 2022 field pass.
 
 ## Engineering, ongoing
 

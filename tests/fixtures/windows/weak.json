@@ -64,5 +64,32 @@
   "services": [
     { "name": "RemoteRegistry", "state": "Running", "start_mode": "Auto", "path_name": "C:\\Windows\\System32\\svchost.exe -k localService" },
     { "name": "CustomAgent",    "state": "Running", "start_mode": "Auto", "path_name": "C:\\Program Files\\Vendor App\\agent.exe --run" }
-  ]
+  ],
+  "asr": {
+    "rule_actions": [],
+    "network_protection": 0
+  },
+  "credentials": {
+    "wdigest_use_logon_credential": 1,
+    "lsa_run_as_ppl": 0,
+    "lm_compatibility_level": 3,
+    "part_of_domain": true,
+    "laps_configured": false
+  },
+  "winrm_tls": {
+    "winrm_running": true,
+    "winrm_allow_unencrypted": true,
+    "winrm_basic_auth": true,
+    "winrm_http_listener": true,
+    "winrm_https_listener": false,
+    "enabled_legacy_tls": ["TLS 1.0", "TLS 1.1"]
+  },
+  "tasks_autoruns": {
+    "tasks": [
+      { "name": "\\CustomUpdater", "run_as": "NT AUTHORITY\\SYSTEM", "run_level": "Highest", "command": "C:\\Users\\Public\\updater.exe" }
+    ],
+    "autoruns": [
+      { "key": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", "name": "Helper", "command": "powershell.exe -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAKQA=" }
+    ]
+  }
 }

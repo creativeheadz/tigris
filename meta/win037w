@@ -1,0 +1,9 @@
+Id: win037w
+Severity: WARN
+Category: accounts
+Check: check_credentials.ps1
+Fix: Set LmCompatibilityLevel=5 (Send NTLMv2 response only; refuse LM and NTLM) under HKLM:\SYSTEM\CurrentControlSet\Control\Lsa.
+References: Microsoft LmCompatibilityLevel; CIS Microsoft Windows Benchmark
+Controls: CIS 4.1, 5.2, 5.4; NIST AC-6, IA-5, SC-28; ISO 5.17, 8.2, 8.9; CE Secure configuration, User access control
+
+LmCompatibilityLevel is below 5, allowing weak LM or NTLMv1 authentication responses that are trivially cracked or relayed.

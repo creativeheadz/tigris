@@ -1,0 +1,9 @@
+Id: win040w
+Severity: WARN
+Category: services
+Check: check_winrm_tls.ps1
+Fix: Configure a WinRM HTTPS listener (TCP 5986) with a server certificate and remove the HTTP listener if not required.
+References: Microsoft WinRM HTTPS listener configuration
+Controls: CIS 3.10, 4.1, 4.8; NIST CM-7, SC-8, SC-13; ISO 8.9, 8.24; CE Secure configuration
+
+WinRM has an active HTTP listener (TCP 5985) and no HTTPS listener (TCP 5986). Using HTTPS with a server certificate protects WinRM transport authentication and traffic.

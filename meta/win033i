@@ -1,0 +1,9 @@
+Id: win033i
+Severity: INFO
+Category: intrusion
+Check: check_asr.ps1
+Fix: Review ASR audit events and promote validated rules from Audit (2) to Block (1).
+References: Microsoft Defender Attack Surface Reduction rules; Get-MpPreference
+Controls: CIS 10.1, 10.5; NIST CM-7, SI-3; ISO 8.7, 8.9; CE Malware protection
+
+Microsoft Defender ASR rules are configured only in Audit or Warn mode, with none set to Block. Audit mode logs matches without stopping malicious execution.

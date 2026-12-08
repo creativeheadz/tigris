@@ -1,0 +1,9 @@
+Id: win032w
+Severity: WARN
+Category: intrusion
+Check: check_asr.ps1
+Fix: Enable Microsoft Defender Attack Surface Reduction (ASR) rules via Group Policy, Intune, or Add-MpPreference.
+References: Microsoft Defender Attack Surface Reduction rules; Get-MpPreference
+Controls: CIS 10.1, 10.5; NIST CM-7, SI-3; ISO 8.7, 8.9; CE Malware protection
+
+No Microsoft Defender Attack Surface Reduction (ASR) rules are enabled. ASR blocks common attack techniques such as credential stealing from LSASS, Office macro child processes, and untrusted USB executables.

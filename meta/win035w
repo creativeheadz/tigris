@@ -1,0 +1,9 @@
+Id: win035w
+Severity: WARN
+Category: accounts
+Check: check_credentials.ps1
+Fix: Set UseLogonCredential=0 under HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest.
+References: Microsoft WDigest authentication; KB2871997
+Controls: CIS 4.1, 5.2, 5.4; NIST AC-6, IA-5, SC-28; ISO 5.17, 8.2, 8.9; CE Secure configuration, User access control
+
+WDigest UseLogonCredential is set to 1, causing Windows to store cleartext user passwords in LSASS memory where credential dumping tools can extract them directly.

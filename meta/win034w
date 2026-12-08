@@ -1,0 +1,9 @@
+Id: win034w
+Severity: WARN
+Category: intrusion
+Check: check_asr.ps1
+Fix: Enable Defender Network Protection ('Set-MpPreference -EnableNetworkProtection Enabled').
+References: Microsoft Defender Network Protection; Get-MpPreference
+Controls: CIS 10.1, 10.5; NIST CM-7, SI-3; ISO 8.7, 8.9; CE Malware protection
+
+Microsoft Defender Network Protection is disabled (EnableNetworkProtection=0). Enabling it blocks outbound connections to known phishing, exploit and command-and-control domains across all applications.

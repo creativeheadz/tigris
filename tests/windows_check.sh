@@ -21,7 +21,7 @@ bad() { echo "FAIL $1"; fail=1; }
 # Structural checks (run everywhere, even without pwsh)
 [ -f "$TIGER/windows/tigris.ps1" ] && ok "windows/tigris.ps1 present" || bad "missing windows/tigris.ps1"
 nchecks=`ls "$TIGER"/windows/checks/check_*.ps1 2>/dev/null | wc -l | tr -d ' '`
-[ "$nchecks" -ge 10 ] && ok "$nchecks Windows check scripts present" || bad "expected >= 10 checks, got $nchecks"
+[ "$nchecks" -ge 14 ] && ok "$nchecks Windows check scripts present" || bad "expected >= 14 checks, got $nchecks"
 
 if command -v python3 >/dev/null 2>&1; then
   python3 -c 'import json, sys; [json.load(open(p)) for p in sys.argv[1:]]' \
@@ -41,7 +41,8 @@ if command -v pwsh >/dev/null 2>&1; then
   [ -n "$wjson" ] && sh "$TIGER/tests/schema_check.sh" "$wjson" >/dev/null 2>&1 &&
     ok "weak fixture JSONL validates against schema v1" || bad "weak JSONL schema"
   grep -q '"id":"win001f"' "$wjson" && grep -q '"id":"win016f"' "$wjson" && grep -q '"id":"win029w"' "$wjson" &&
-    ok "weak fixture reports Defender, SMBv1 and unquoted-path findings" || bad "weak findings missing"
+    grep -q '"id":"win032w"' "$wjson" && grep -q '"id":"win035w"' "$wjson" && grep -q '"id":"win039f"' "$wjson" && grep -q '"id":"win042w"' "$wjson" &&
+    ok "weak fixture reports Defender, SMBv1, unquoted-path, ASR, WDigest, WinRM and task findings" || bad "weak findings missing"
 
   pwsh -NoProfile -NonInteractive -File "$TIGER/windows/tigris.ps1" \
     -FixtureFile "$TIGER/tests/fixtures/windows/clean.json" \

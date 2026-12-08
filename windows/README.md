@@ -39,3 +39,7 @@ and exit codes (`0`, `1`, `2`, `3`, `4`, `5`) as the POSIX engine.
 | `check_boot_kernel.ps1` | UEFI Secure Boot, VBS/Credential Guard, PowerShell v2, Script Block Logging | `win023w`–`win026i` |
 | `check_audit.ps1` | Critical Advanced Audit subcategories, Security event log sizing (needs Admin) | `win027w`–`win028w` |
 | `check_services.ps1` | Unquoted service paths with spaces, legacy insecure services | `win029w`–`win030w` |
+| `check_asr.ps1` | Defender Attack Surface Reduction (ASR) rules and Network Protection | `win032w`–`win034w` |
+| `check_credentials.ps1` | WDigest cleartext caching, LSASS RunAsPPL, NTLM LmCompatibilityLevel, LAPS | `win035w`–`win038i` |
+| `check_winrm_tls.ps1` | WinRM AllowUnencrypted/Basic/HTTP-only, Schannel legacy SSL/TLS 1.0/1.1 | `win039f`–`win041w` |
+| `check_tasks_autoruns.ps1` | Privileged scheduled tasks and Run/RunOnce autoruns from temp paths or encoded PowerShell | `win042w`–`win043w` |

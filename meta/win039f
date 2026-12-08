@@ -1,0 +1,9 @@
+Id: win039f
+Severity: FAIL
+Category: services
+Check: check_winrm_tls.ps1
+Fix: Disable AllowUnencrypted and HTTP Basic authentication on WinRM ('winrm set winrm/config/service @{AllowUnencrypted="false"}').
+References: Microsoft WinRM installation and configuration
+Controls: CIS 3.10, 4.1, 4.8; NIST CM-7, SC-8, SC-13; ISO 8.9, 8.24; CE Secure configuration
+
+The WinRM service allows unencrypted traffic or Basic authentication over HTTP without HTTPS, exposing remote management credentials and commands in cleartext on the network.

@@ -64,5 +64,32 @@
   "services": [
     { "name": "RemoteRegistry", "state": "Stopped", "start_mode": "Disabled", "path_name": "C:\\Windows\\System32\\svchost.exe -k localService" },
     { "name": "CustomAgent",    "state": "Running", "start_mode": "Auto",     "path_name": "\"C:\\Program Files\\Vendor App\\agent.exe\" --run" }
-  ]
+  ],
+  "asr": {
+    "rule_actions": [1, 1, 2],
+    "network_protection": 1
+  },
+  "credentials": {
+    "wdigest_use_logon_credential": 0,
+    "lsa_run_as_ppl": 1,
+    "lm_compatibility_level": 5,
+    "part_of_domain": true,
+    "laps_configured": true
+  },
+  "winrm_tls": {
+    "winrm_running": true,
+    "winrm_allow_unencrypted": false,
+    "winrm_basic_auth": false,
+    "winrm_http_listener": false,
+    "winrm_https_listener": true,
+    "enabled_legacy_tls": []
+  },
+  "tasks_autoruns": {
+    "tasks": [
+      { "name": "\\VendorBackup", "run_as": "NT AUTHORITY\\SYSTEM", "run_level": "Highest", "command": "\"C:\\Program Files\\Vendor\\backup.exe\"" }
+    ],
+    "autoruns": [
+      { "key": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", "name": "SecurityHealth", "command": "%windir%\\system32\\SecurityHealthSystray.exe" }
+    ]
+  }
 }
