@@ -12,6 +12,8 @@ tigris \- security auditor for Linux, in POSIX shell
 .IR run ]
 .RB [ \-\-identity
 .IR name ]
+.RB [ \-\-webhook
+.IR url ]
 .RB [ \-c
 .IR tigris.conf ]
 .RB [ \-l
@@ -110,6 +112,31 @@ first, 64 characters at most; anything else stops the run.
 .B Tigris_Identity
 in the tigris.conf or a profile sets it too, so a profile can carry its
 own; the option replaces it.
+.TP
+.BI \-\-webhook " url"
+Post the result of the run to
+.I url
+when it ends: one HTTP POST of JSON, with
+.BR curl (1)
+or
+.BR wget (1),
+waiting ten seconds at most. The body is the run record and the summary
+as
+.BR {"run":...,"summary":...} ,
+or, with
+.B \-\-since
+and an earlier run to compare with, the object
+.B tigris\-diff \-j
+prints: what is new and what was resolved. Nothing is posted unless
+this option or
+.B Tigris_Webhook_URL
+in the tigris.conf or a profile names a URL; the option replaces the
+setting. A URL that is not http or https, a JSON report switched off,
+or neither curl nor wget installed stops the run before it starts. A
+post that fails is said on standard error and changes neither the
+reports nor the exit status. The path of a webhook is usually its
+password: Tigris prints the URL only as far as the host, and the
+tigris.conf that holds one should be root's alone to read.
 .TP
 .BI \-c " tigris.conf"
 Use another control file than

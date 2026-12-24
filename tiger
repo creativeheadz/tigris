@@ -183,6 +183,40 @@ haveallfiles BASEDIR SCRIPTDIR CONFIG_DIR LOGDIR WORKDIR || exit 1
 haveallvars HOSTNAME OS REL REV ARCH || exit 1
 
 #
+# The webhook: where the result of the run is posted when it ends, from
+# --webhook or, failing that, Tigris_Webhook_URL in the tigris.conf, the
+# profile or the site file. Off unless one of them names a URL. What
+# cannot work is said now and the run does not start, rather than after
+# the audit: a URL that is not http or https, no JSON report to post, or
+# nothing to post it with. In what Tigris prints the URL is shown as far
+# as its host: the path of a webhook is very often its password.
+#
+webhook_url=$Tigris_Webhook_URL
+[ "$WEBHOOK_GIVEN" = 'Y' ] && webhook_url=$WEBHOOK_URL
+webhook_show=
+[ -n "$webhook_url" ] || [ "$WEBHOOK_GIVEN" = 'Y' ] && {
+  if [ "$WEBHOOK_GIVEN" = 'Y' ]; then __whfrom='--webhook'; else __whfrom='Tigris_Webhook_URL'; fi
+  __whbad=
+  case "$webhook_url" in
+    *" "*|*"	"*|*"
+"*) __whbad="$__whfrom holds a blank: it does not name a URL" ;;
+    http://[!/]*|https://[!/]*) ;;
+    *) __whbad="$__whfrom does not name an http:// or https:// URL" ;;
+  esac
+  [ -z "$__whbad" ] && [ "$Tigris_Output_JSON" = 'N' ] &&
+    __whbad="$__whfrom posts from the JSON report, and Tigris_Output_JSON is N in $RCFILE"
+  [ -z "$__whbad" ] && [ -z "$Tigris_Webhook_Cmd" ] &&
+    ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1 &&
+    __whbad="$__whfrom needs curl or wget to post with, and neither is installed"
+  [ -n "$__whbad" ] && {
+    message ERROR con024e "" "$__whbad. Nothing was audited."
+    exit 1
+  }
+  # scheme and host, without any user:password@ before the host
+  webhook_show=`printf '%s\n' "$webhook_url" | $SED -e 's|^\([a-z]*://\)[^/@]*@|\1|' -e 's|^\([a-z]*://[^/?#]*\).*|\1|'`
+}
+
+#
 # --since: the run to compare with is settled before this one starts, so
 # the new report can never be its own baseline. With 'last' and no earlier
 # run, since_file stays empty and every finding counts as new.
@@ -828,39 +862,34 @@ noroot=`$GREP -c '^# Skipped [^:]*: it needs root' $logtmp 2>/dev/null`
     fi
   }
 
-  # Opt-in webhook notification (off unless --webhook or Tigris_Webhook_URL
-  # is set): POSTs the diff JSON when --since ran, else {"run":...,"summary":...}.
-  webhook_url=${WEBHOOK_URL:-$Tigris_Webhook_URL}
+  # The webhook, settled before the run started: the diff as tigris-diff -j
+  # prints it when --since had a run to compare with, else the run and
+  # summary records as {"run":...,"summary":...} (doc/json-format.md). One
+  # POST, ten seconds at most, no redirect followed. A post that fails
+  # is said on standard error and changes nothing else: the reports are
+  # written and the exit status is the audit's.
+  # Tigris_Webhook_Cmd replaces curl and wget, for the tests: it is given
+  # the URL and reads the body.
   if [ -n "$webhook_url" ] && [ -n "$Tigris_JSON_File" ] && [ -f "$Tigris_JSON_File" ]; then
-    case "$webhook_url" in
-      http://*|https://*)
-        wh_tmp="$WORKDIR/webhook.$$"
-        safe_temp "$wh_tmp"
-        if [ -n "$SINCE_RUN" ] && [ -n "$since_file" ]; then
-          $BASEDIR/tigris-diff -j "$since_file" "$Tigris_JSON_File" > "$wh_tmp" 2>/dev/null
-        else
-          wh_run=`$SED -n '1p' "$Tigris_JSON_File"`
-          wh_sum=`$SED -n '$p' "$Tigris_JSON_File"`
-          printf '{"run":%s,"summary":%s}\n' "$wh_run" "$wh_sum" > "$wh_tmp"
-        fi
-        if [ -n "$Tigris_Webhook_Cmd" ]; then
-          $Tigris_Webhook_Cmd "$webhook_url" < "$wh_tmp" >/dev/null 2>&1 ||
-            echo "tigris: webhook delivery failed ($webhook_url)" >&2
-        elif command -v curl >/dev/null 2>&1; then
-          curl -fsS --max-time 10 -H 'Content-Type: application/json' --data-binary @"$wh_tmp" "$webhook_url" >/dev/null 2>&1 ||
-            echo "tigris: webhook delivery failed ($webhook_url)" >&2
-        elif command -v wget >/dev/null 2>&1; then
-          wget -qO- --timeout=10 --header='Content-Type: application/json' --post-file="$wh_tmp" "$webhook_url" >/dev/null 2>&1 ||
-            echo "tigris: webhook delivery failed ($webhook_url)" >&2
-        else
-          echo "tigris: webhook skipped: neither curl nor wget is installed" >&2
-        fi
-        delete "$wh_tmp"
-        ;;
-      *)
-        echo "tigris: refusing webhook URL without http:// or https:// scheme" >&2
-        ;;
-    esac
+    wh_tmp="$WORKDIR/webhook.$$"
+    safe_temp "$wh_tmp"
+    if [ -n "$SINCE_RUN" ] && [ -n "$since_file" ]; then
+      $BASEDIR/tigris-diff -j "$since_file" "$Tigris_JSON_File" > "$wh_tmp" 2>/dev/null
+    else
+      wh_run=`$SED -n '1p' "$Tigris_JSON_File"`
+      wh_sum=`$SED -n '$p' "$Tigris_JSON_File"`
+      printf '{"run":%s,"summary":%s}\n' "$wh_run" "$wh_sum" > "$wh_tmp"
+    fi
+    if [ -n "$Tigris_Webhook_Cmd" ]; then
+      $Tigris_Webhook_Cmd "$webhook_url" < "$wh_tmp" >/dev/null 2>&1
+    elif command -v curl >/dev/null 2>&1; then
+      curl -fsS --proto '=http,https' --max-time 10 -H 'Content-Type: application/json' --data-binary @"$wh_tmp" "$webhook_url" >/dev/null 2>&1
+    else
+      # (only what GNU wget and busybox's both take)
+      wget -q -O- -T 10 --header='Content-Type: application/json' --post-file="$wh_tmp" "$webhook_url" >/dev/null 2>&1
+    fi ||
+      echo "tigris: the webhook at $webhook_show did not take the result of this run; the reports are where they always are." >&2
+    delete "$wh_tmp"
   fi
 }
 

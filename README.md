@@ -12,7 +12,7 @@
   <a href="COPYING"><img src="https://img.shields.io/badge/licence-GPL--2.0--or--later-52c7e8?style=flat-square&labelColor=0f1822" alt="Licence: GPL-2.0-or-later"></a>
   <img src="https://img.shields.io/badge/written%20in-POSIX%20sh%20%2B%20awk-4fd67f?style=flat-square&labelColor=0f1822" alt="Written in POSIX sh and awk">
   <br>
-  <img src="https://img.shields.io/badge/finding%20ids-694-e8833a?style=flat-square&labelColor=0f1822" alt="694 finding ids">
+  <img src="https://img.shields.io/badge/finding%20ids-695-e8833a?style=flat-square&labelColor=0f1822" alt="695 finding ids">
   <img src="https://img.shields.io/badge/categories-15-e8833a?style=flat-square&labelColor=0f1822" alt="15 categories">
   <img src="https://img.shields.io/badge/test%20suites-124-e8833a?style=flat-square&labelColor=0f1822" alt="124 test suites">
   <img src="https://img.shields.io/badge/CI-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20Rocky%20%C2%B7%20openSUSE%20%C2%B7%20Alpine%20%C2%B7%20Arch-c6d6e2?style=flat-square&labelColor=0f1822" alt="Tested on Debian, Ubuntu, Fedora, Rocky, openSUSE, Alpine and Arch">
@@ -84,7 +84,7 @@ as code: a test plants commands in an image to prove it.
 
 **A contract for machines.** Every run also writes JSON Lines with a
 versioned schema, a category and the compliance controls per finding,
-and `tigris explain ID` says what any of the 694 finding ids means and
+and `tigris explain ID` says what any of the 695 finding ids means and
 how to fix it.
 
 </td>
@@ -172,7 +172,7 @@ all into `doc/explanations.html`.
 | **filesystem** | 100 | Setuid and setgid files against what the installed packages make so (on Debian and Ubuntu, from a list built from Debian's archive and real installs, each finding naming the package a file came from), world-writable files (each one under the system trees, with what reads it there; counted per directory elsewhere) and directories (a sticky one only under /etc, /usr and the like), devices, files nobody owns, `/tmp` and `/dev/shm` mount options, disk encryption (LUKS, FileVault), swap, core dumps, umask |
 | **accounts** | 98 | Password and shadow files, root's account, groups, sudo's and doas's rules (NOPASSWD, wildcards, `!authenticate`), PAM's password quality and lockout, how new passwords are hashed (DES, MD5, SHA at 5000 rounds), every account's PATH, login shells, accounts that never logged in, Kerberos encryption types and keytabs, LDAP's root password |
 | **network** | 63 | What listens on which port, IPv4 and IPv6, and as whom; network sysctls; NFS exports; NTP; DNS resolvers (`resolv.conf`, unbound, BIND); a `localhost` that `/etc/hosts` sends elsewhere; sendmail's configuration |
-| **tigris** | 44 | Tigris's own configuration and the run itself |
+| **tigris** | 45 | Tigris's own configuration and the run itself |
 | **kernel** | 42 | Hardening sysctls, uncommon protocol and filesystem modules left loadable, AppArmor, SELinux, TOMOYO or PaX enforcing, SELinux running in another mode than it boots into, kernel lockdown, System Integrity Protection on macOS |
 | **packages** | 37 | Installed files against dpkg, rpm, apk and pacman; security updates waiting and whether they install themselves; dpkg's mode overrides; compilers and who may run them; macOS software updates, FreeBSD's package audit |
 | **intrusion** | 34 | Rootkit traces, processes running deleted binaries, `.exrc` files, places intruders are known to use, whether an intrusion detection or prevention system is installed |
@@ -297,6 +297,16 @@ cannot become a formula):
 ```sh
 ./tigris-export -f sarif > report.sarif   # the last run in log/
 ./tigris-export -f csv -o findings.csv old.jsonl
+```
+
+**Webhook.** `--webhook URL` (or `Tigris_Webhook_URL` in `tigris.conf`)
+posts the result of a run to a URL of yours when it ends, as JSON: the
+run and summary records, or with `--since` what changed. Nothing is
+posted unless you ask for it. It needs curl or wget, and a URL that
+cannot work stops the run before it starts, not after it:
+
+```sh
+sudo ./tigris -q --since last --webhook https://automation.example/hooks/tigris
 ```
 
 **Exit status.** The worst finding of the run (with `--since`, the worst

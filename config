@@ -129,7 +129,7 @@ do_siggen()
 do_usage()
 {
 echo "Tigris, version $TIGERVERSION"
-echo "Usage: ./tigris [-vthqGSH] [-B dir] [-l dir] [-w dir] [-b dir] [-e|-E] [-c config] [--since run] [--identity name] [-A arch] [-O os] [-R release]"
+echo "Usage: ./tigris [-vthqGSH] [-B dir] [-l dir] [-w dir] [-b dir] [-e|-E] [-c config] [--since run] [--identity name] [--webhook url] [-A arch] [-O os] [-R release]"
 echo ""
 echo "       -v     Show the version, and who wrote TIGER and Tigris."
 echo ""
@@ -221,6 +221,14 @@ echo "              the series apart, and tigris-diff says when it"
 echo "              compares two different kinds. Letters, digits, dot,"
 echo "              dash and underscore, 64 at most. Tigris_Identity in"
 echo "              the tigris.conf or a profile sets it too."
+echo ""
+echo "       --webhook url"
+echo "              Post the result of the run to url when it ends, as"
+echo "              JSON: the run and summary records, or with --since"
+echo "              what changed. An http:// or https:// URL; needs curl"
+echo "              or wget. Tigris_Webhook_URL in the tigris.conf or a"
+echo "              profile sets it too. Nothing is posted unless one of"
+echo "              them is given."
 echo ""
 echo "Exit status: 0 nothing at WARN or above; 1 the audit did not run"
 echo "(usage or configuration error); 2 a check could not run (ERROR) and"
@@ -406,8 +414,8 @@ tigris_readconf()
         [ $# -ge 2 ] || { echo "--ERROR-- [con023e] --identity needs a name for this kind of scan: nightly, pre-deploy."; exit 1; }
         IDENTITY=$2; IDENTITY_GIVEN=Y; shift;;
      --webhook)
-        [ $# -ge 2 ] || { echo "--ERROR-- [con006e] --webhook needs an http:// or https:// URL."; exit 1; }
-        WEBHOOK_URL=$2; shift;;
+        [ $# -ge 2 ] || { echo "--ERROR-- [con024e] --webhook needs the URL to post the result of the run to (http:// or https://)."; exit 1; }
+        WEBHOOK_URL=$2; WEBHOOK_GIVEN=Y; shift;;
       *) echo "--ERROR-- [con006e] Unknown option $1"; do_usage; exit 1;;
     esac
     shift;

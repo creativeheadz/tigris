@@ -114,6 +114,22 @@ compared, but they are two kinds of scan. A
 check skipped in either run (it needs root) has its findings left out of
 both sides, and is named in `"skipped_checks"`.
 
+## Webhook
+
+`tigris --webhook URL` (or `Tigris_Webhook_URL` in the `tigris.conf` or a
+profile) posts the result of the run to `URL` when it ends: one HTTP
+POST, `Content-Type: application/json`, ten seconds at most. Off unless
+asked for. The body is one object:
+
+- without `--since`, or on the first run with `--since last`:
+  `{"run":{...},"summary":{...}}`, the first and the last record of the
+  report as they are in the file;
+- with `--since` and a run to compare with: the `diff` object above.
+
+The same versioning rules hold for it as for the file. A receiver that
+wants the findings themselves reads the report: the post says that a
+run ended, on which host, with which counts and score, or what changed.
+
 ## Encoding
 
 The file is plain ASCII. Quotes, backslashes and control characters are

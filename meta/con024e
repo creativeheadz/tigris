@@ -1,0 +1,19 @@
+Id: con024e
+Severity: ERROR
+Category: tigris
+Check: config tiger tigris
+Fix: Give --webhook (or Tigris_Webhook_URL) an http:// or https:// URL, leave Tigris_Output_JSON on, and install curl or wget.
+References: tigris(8); tigris.conf
+
+--webhook, or Tigris_Webhook_URL in the tigris.conf or the profile,
+asks for the result of the run to be posted somewhere when it ends,
+and that cannot work as it is set: the value is not an http:// or
+https:// URL (or holds a blank), the JSON report the post is made from
+is switched off (Tigris_Output_JSON=N), or neither curl nor wget is
+installed to post it with. The run stops before it starts, so that
+nobody waits for a message that was never going to be sent.
+
+Tigris posts once, waits ten seconds at most, and follows no redirect
+with curl. Prefer https: the body names the host and counts its
+findings. In its own messages Tigris shows the URL only as far as the
+host, because the path of a webhook is usually its password.
