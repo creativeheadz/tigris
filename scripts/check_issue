@@ -39,6 +39,10 @@
 # nothing shows /etc/issue at login: said, and left, instead of stopping
 # at init001e.
 #
+# check_issue - 12/24/2026 - atrimbitas - issue003w names the file that
+# is missing: ISSUEFILE is empty when there is none, so the message read
+# "No administrator-provided  found".
+#
 # Tigris: offline
 #   the root's /etc/issue and /etc/issue.net.
 #
@@ -141,7 +145,7 @@ if [ "$Tigris_Issue_Compare" = 'Y' ]; then
       message WARN issue001w "" "/etc/issue does not contain the designated content."
     fi
   else
-    message WARN issue003w "" "No administrator-provided $ISSUEFILE found to compare /etc/issue with."
+    message WARN issue003w "Put the banner this site requires in a file named issue in Tigris's systems/$OS directory, or leave Tigris_Issue_Compare unset." "No administrator-provided issue file to compare /etc/issue with."
   fi
 
   if [ -e "$ISSUENETFILE" ] ; then
@@ -150,7 +154,7 @@ if [ "$Tigris_Issue_Compare" = 'Y' ]; then
       message WARN issue002w "" "/etc/issue.net does not contain the designated content."
     fi
   else
-    message WARN issue003w "" "No administrator-provided $ISSUENETFILE found to compare /etc/issue.net with."
+    message WARN issue003w "Put the banner this site requires in a file named issue.net in Tigris's systems/$OS directory, or leave Tigris_Issue_Compare unset." "No administrator-provided issue.net file to compare /etc/issue.net with."
   fi
 fi
 

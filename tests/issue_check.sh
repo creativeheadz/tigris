@@ -15,6 +15,7 @@ bad() { echo "FAIL $1"; fail=1; }
 run() {
   cp "$W/tigris.conf.base" "$W/tigris.conf"
   echo "Tigris_Show_INFO_Msgs=Y" >> "$W/tigris.conf"
+  [ -z "$EXTRA" ] || echo "$EXTRA" >> "$W/tigris.conf"
   ( cd "$W" && TIGERHOMEDIR=$W TIGRIS_ROOT="$1" sh ./scripts/check_issue ) 2>&1 |
     awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
     tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$2" || true
@@ -53,6 +54,32 @@ printf 'Authorised access only. All activity is monitored and logged.\n' > "$C/e
 printf 'Restricted system. Unauthorised access is prohibited.\n' > "$C/etc/issue.net"
 run "$C" "$W/out"
 [ ! -s "$W/out" ] && ok "clean legal banners: silent" || { bad "clean"; cat "$W/out"; }
+
+# The comparison with the administrator's own templates, asked for with
+# Tigris_Issue_Compare=Y: what the banners must be, to the byte, in
+# files named issue and issue.net where config looks for a system's
+# files (systems/Linux here). None ships: the wording is each site's.
+EXTRA='Tigris_Issue_Compare=Y'
+T=$W/tmpl; mkdir -p "$T/etc"
+run "$T" "$W/out"
+[ "`grep -c 'issue003w' "$W/out"`" = 2 ] && ! grep -q 'issue00[12]w' "$W/out" &&
+  has '[issue003w] No administrator-provided issue file to compare /etc/issue with' "$W/out" &&
+  has '[issue003w] No administrator-provided issue.net file to compare /etc/issue.net with' "$W/out" &&
+  ok "no template to compare with, said for each by name: issue003w" || { bad "missing templates"; cat "$W/out"; }
+cp "$W/issue" "$W/systems/Linux/issue"; cp "$W/issue.net" "$W/systems/Linux/issue.net"
+cp "$W/issue" "$T/etc/issue"; cp "$W/issue.net" "$T/etc/issue.net"
+run "$T" "$W/out"
+! grep -q 'issue00[123]w' "$W/out" &&
+  ok "banners that are the templates, compared: nothing" || { bad "templates"; cat "$W/out"; }
+printf 'Welcome to the machine.\n' > "$T/etc/issue"
+printf 'Welcome.\n' > "$T/etc/issue.net"
+run "$T" "$W/out"
+has '--WARN-- [issue001w] /etc/issue does not contain the designated content.' "$W/out" &&
+  has '--WARN-- [issue002w] /etc/issue.net does not contain the designated content.' "$W/out" &&
+  ! grep -q 'issue003w' "$W/out" &&
+  ok "banners that differ from the templates: issue001w, issue002w" || { bad "differing banners"; cat "$W/out"; }
+rm -f "$W/systems/Linux/issue" "$W/systems/Linux/issue.net"
+EXTRA=
 
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail
