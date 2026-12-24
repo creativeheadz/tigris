@@ -26,22 +26,24 @@ if ($null -ne $Script:Fixture) {
             ForEach-Object { $_.displayName })
     } catch {}
     $svc = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
+    # status_known: whether Defender answered. Without an answer its
+    # settings are not known, and are not reported as switched off.
+    # The signature age is 4294967295 when there have never been any,
+    # which no [int] holds.
     if ($mp) {
         $def = [PSCustomObject]@{
             service_running       = ($null -ne $svc -and $svc.Status -eq 'Running')
+            status_known          = $true
             realtime_enabled      = [bool]$mp.RealTimeProtectionEnabled
             tamper_protected      = [bool]$mp.IsTamperProtected
-            signature_age_days    = [int]$mp.AntivirusSignatureAge
+            signature_age_days    = [long]$mp.AntivirusSignatureAge
             maps_reporting        = if ($pref) { [int]$pref.MAPSReporting } else { 2 }
             third_party_av        = @($avProducts | Where-Object { $_ -and $_ -notmatch 'Windows Defender|Microsoft Defender' })
         }
     } else {
         $def = [PSCustomObject]@{
             service_running       = ($null -ne $svc -and $svc.Status -eq 'Running')
-            realtime_enabled      = $false
-            tamper_protected      = $false
-            signature_age_days    = -1
-            maps_reporting        = 0
+            status_known          = $false
             third_party_av        = @($avProducts | Where-Object { $_ -and $_ -notmatch 'Windows Defender|Microsoft Defender' })
         }
     }
@@ -58,6 +60,14 @@ if (-not $def.service_running) {
     return
 }
 
+# The service runs and Get-MpComputerStatus gave no answer: what it
+# protects is not known. Said as a check that could not finish, never
+# as protection that is off.
+if ($null -ne $def.PSObject.Properties['status_known'] -and -not $def.status_known) {
+    if ($hasThirdParty) { return }
+    throw 'Get-MpComputerStatus gave no answer, so the state of Microsoft Defender is not known.'
+}
+
 if (-not $def.realtime_enabled -and -not $hasThirdParty) {
     message FAIL win001f "Enable real-time protection ('Set-MpPreference -DisableRealtimeMonitoring `$false') or check Group Policy / Intune." "Microsoft Defender real-time protection is disabled and no third-party antivirus product is active."
 }
@@ -66,8 +76,13 @@ if (-not $def.tamper_protected) {
     message WARN win002w "Enable Tamper Protection in Windows Security (Virus & threat protection settings) or via Microsoft Intune." "Microsoft Defender Tamper Protection is disabled: local administrators or malware can turn off Defender."
 }
 
-if ($null -ne $def.signature_age_days -and [int]$def.signature_age_days -gt 7) {
-    message WARN win003w "Update definitions ('Update-MpSignature') and verify Windows Update / WSUS connectivity." "Microsoft Defender antivirus signatures are $($def.signature_age_days) days old (threshold: 7 days)."
+if ($null -ne $def.signature_age_days) {
+    $sigAge = [long]$def.signature_age_days
+    if ($sigAge -ge 65535) {
+        message WARN win003w "Update definitions ('Update-MpSignature') and verify Windows Update / WSUS connectivity." "Microsoft Defender has no antivirus signatures: none has ever been installed."
+    } elseif ($sigAge -gt 7) {
+        message WARN win003w "Update definitions ('Update-MpSignature') and verify Windows Update / WSUS connectivity." "Microsoft Defender antivirus signatures are $sigAge days old (threshold: 7 days)."
+    }
 }
 
 if ($null -ne $def.maps_reporting -and [int]$def.maps_reporting -eq 0) {

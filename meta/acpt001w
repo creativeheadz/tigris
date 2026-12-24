@@ -1,7 +1,7 @@
 Id: acpt001w
 Severity: WARN
 Category: tigris
-Check: tiger tigris
+Check: tiger tigris tigris.ps1
 Fix: Fix the condition, or renew the acceptance: tigris-accept ID -r REASON -u DATE.
 References: tigris-accept(8)
 

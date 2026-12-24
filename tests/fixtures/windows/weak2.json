@@ -1,0 +1,40 @@
+{
+  "is_admin": true,
+  "host": {
+    "name": "WIN-WEAK-02",
+    "os": "Windows",
+    "release": "Microsoft Windows 11 Pro (10.0.26100)",
+    "arch": "AMD64"
+  },
+  "defender": {
+    "service_running": false,
+    "realtime_enabled": false,
+    "tamper_protected": false,
+    "signature_age_days": 2,
+    "maps_reporting": 2,
+    "third_party_av": []
+  },
+  "bitlocker": {
+    "mount_point": "C:",
+    "protection_status": "Off",
+    "volume_status": "FullyDecrypted",
+    "has_battery": false
+  },
+  "uac": {
+    "enable_lua": 1,
+    "consent_prompt_behavior_admin": 0,
+    "prompt_on_secure_desktop": 0
+  },
+  "asr": {
+    "rule_actions": [2, 6],
+    "network_protection": 1
+  },
+  "winrm_tls": {
+    "winrm_running": true,
+    "winrm_allow_unencrypted": false,
+    "winrm_basic_auth": true,
+    "winrm_http_listener": true,
+    "winrm_https_listener": false,
+    "enabled_legacy_tls": []
+  }
+}

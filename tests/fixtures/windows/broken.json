@@ -1,0 +1,25 @@
+{
+  "is_admin": true,
+  "host": {
+    "name": "WIN-BROKEN-01",
+    "os": "Windows",
+    "release": "Microsoft Windows 11 Pro (10.0.26100)",
+    "arch": "AMD64"
+  },
+  "defender": {
+    "service_running": true,
+    "status_known": false,
+    "third_party_av": []
+  },
+  "uac": {
+    "enable_lua": "not a number",
+    "consent_prompt_behavior_admin": 2,
+    "prompt_on_secure_desktop": 1
+  },
+  "smb_rdp": {
+    "smb1_enabled": true,
+    "smb_signing_required": true,
+    "rdp_enabled": false,
+    "rdp_nla_required": true
+  }
+}

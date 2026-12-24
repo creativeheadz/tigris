@@ -122,7 +122,10 @@ per **byte**, not per character, because Tigris does not know the encoding
 of the file names it meets. A name that is UTF-8 on disk therefore arrives
 as two escapes; to get the original text back, build the bytes
 (`bytes(ord(c) for c in s)` in Python, `s.encode("latin-1")`) and decode
-them as whatever the file system uses.
+them as whatever the file system uses. The Windows engine
+(`windows/tigris.ps1`), whose names are strings and not bytes, writes
+their UTF-8 bytes the same way, and its lines end in LF too: one recipe
+reads a report from either.
 
 ## Versioning
 

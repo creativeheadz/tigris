@@ -14,7 +14,10 @@ if ($null -ne $Script:Fixture) {
     }
 } else {
     try {
-        $profiles = @(Get-NetFirewallProfile -ErrorAction SilentlyContinue | ForEach-Object {
+        # the active store: what is in force, Group Policy included. The
+        # default (the local store) says nothing of a profile a domain
+        # policy switched off, or on.
+        $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction SilentlyContinue | ForEach-Object {
             [PSCustomObject]@{
                 name           = [string]$_.Name
                 enabled        = [bool]$_.Enabled

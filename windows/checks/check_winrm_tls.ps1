@@ -60,10 +60,10 @@ if ($null -eq $wt) { return }
 
 if ($wt.winrm_running) {
     if ($wt.winrm_allow_unencrypted) {
-        message FAIL win039f "Disable unencrypted WinRM traffic ('winrm set winrm/config/service @{AllowUnencrypted=\"false\"}')." "WinRM service allows unencrypted traffic (AllowUnencrypted=true): management commands and credentials cross the network in clear."
+        message FAIL win039f "Disable unencrypted WinRM traffic ('winrm set winrm/config/service @{AllowUnencrypted=`"false`"}')." "WinRM service allows unencrypted traffic (AllowUnencrypted=true): management commands and credentials cross the network in clear."
     }
     if ($wt.winrm_basic_auth -and $wt.winrm_http_listener -and (-not $wt.winrm_https_listener)) {
-        message FAIL win039f "Disable Basic authentication on WinRM ('winrm set winrm/config/service/auth @{Basic=\"false\"}') or require an HTTPS listener." "WinRM allows Basic authentication over an HTTP listener without HTTPS."
+        message FAIL win039f "Disable Basic authentication on WinRM ('winrm set winrm/config/service/auth @{Basic=`"false`"}') or require an HTTPS listener." "WinRM allows Basic authentication over an HTTP listener without HTTPS."
     }
     if ($wt.winrm_http_listener -and (-not $wt.winrm_https_listener)) {
         message WARN win040w "Configure a WinRM HTTPS listener (TCP 5986) with a server certificate and remove the HTTP listener if not required." "WinRM has an active HTTP listener (TCP 5985) and no HTTPS listener."

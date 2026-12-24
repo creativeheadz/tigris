@@ -34,9 +34,9 @@
     "users": [
       { "name": "Administrator", "sid": "S-1-5-21-1-500", "enabled": false, "password_required": true },
       { "name": "Guest",         "sid": "S-1-5-21-1-501", "enabled": false, "password_required": true },
-      { "name": "andrei",        "sid": "S-1-5-21-1-1001", "enabled": true, "password_required": true }
+      { "name": "alice",         "sid": "S-1-5-21-1-1001", "enabled": true, "password_required": true }
     ],
-    "administrators": ["Administrator", "andrei"],
+    "administrators": ["Administrator", "alice"],
     "min_password_length": 14,
     "lockout_threshold": 5
   },
