@@ -59,10 +59,13 @@ do
   n=`echo "$a" | tr ' ' '-'`
   AWK=$a sh "$X" -f sarif "$R" > "$W/$n.sarif" 2> "$W/$n.err"; s1=$?
   AWK=$a sh "$X" -f csv "$R" > "$W/$n.csv" 2>> "$W/$n.err"; s2=$?
-  [ $s1 -eq 0 ] && [ $s2 -eq 0 ] && [ ! -s "$W/$n.err" ] && [ -s "$W/$n.sarif" ] && [ -s "$W/$n.csv" ] ||
-    { bad "$a: exit $s1 and $s2"; cat "$W/$n.err"; continue; }
+  AWK=$a sh "$X" -f xml "$R" > "$W/$n.xml" 2>> "$W/$n.err"; s3=$?
+  AWK=$a sh "$X" -f compliance "$R" > "$W/$n.md" 2>> "$W/$n.err"; s4=$?
+  [ $s1 -eq 0 ] && [ $s2 -eq 0 ] && [ $s3 -eq 0 ] && [ $s4 -eq 0 ] && [ ! -s "$W/$n.err" ] && [ -s "$W/$n.sarif" ] && [ -s "$W/$n.csv" ] && [ -s "$W/$n.xml" ] && [ -s "$W/$n.md" ] ||
+    { bad "$a: exit $s1, $s2, $s3 and $s4"; cat "$W/$n.err"; continue; }
   awks="$awks $n"
-  cmp -s "$W/awk.sarif" "$W/$n.sarif" && cmp -s "$W/awk.csv" "$W/$n.csv" || { bad "$a writes something else than awk does"; continue; }
+  cmp -s "$W/awk.sarif" "$W/$n.sarif" && cmp -s "$W/awk.csv" "$W/$n.csv" &&
+    cmp -s "$W/awk.xml" "$W/$n.xml" && cmp -s "$W/awk.md" "$W/$n.md" || { bad "$a writes something else than awk does"; continue; }
 done
 ok "converted under:$awks"
 S=$W/awk.sarif; C=$W/awk.csv
@@ -341,33 +344,100 @@ if [ $havepy = Y ]; then
     echo "skip the official SARIF 2.1.0 schema: set SARIF_SCHEMA to a copy of sarif-schema-2.1.0.json, with python3-jsonschema installed"
 fi
 
-# --- XML and compliance rollup ---
-sh "$X" -f xml "$R" > "$W/run.xml" 2> "$W/xml.err"
-[ $? -eq 0 ] && [ ! -s "$W/xml.err" ] && [ -s "$W/run.xml" ] &&
-  grep -q '^<tigris schema="1">' "$W/run.xml" &&
-  grep -q 'check="check_sudo"' "$W/run.xml" &&
-  ok "XML export produces structured document with findings and skips" || { bad "xml"; cat "$W/xml.err"; }
+# --- XML ---
+
+# A second report: the first with a whole summary, as a run of today
+# writes it, a run record that says more, and controls enough to sort
+{
+  echo '{"type":"run","schema":1,"id":"run-y","tool":"tigris","version":"4.3.0","host":"box<b>|one","os":"Linux","release":"7.0 `uname`","arch":"x86_64","config":"/etc/tigris/tigris.conf","profile":"server","root":"/mnt/im*age","identity":"nightly","filesystem_scan":false,"start":"2026-12-24T10:00:00Z"}'
+  sed -n '2,/^{"type":"skip"/p' "$R"
+  echo '{"type":"finding","level":"WARN","id":"stor001w","check":"check_storage","message":"/tmp is mounted without nosuid","controls":{"cis_v8":["3.3","10.1","4.8"],"nist_800_53":["AC-3","AC-17","AC-6(1)","CM-7"]},"category":"filesystem"}'
+  echo '{"type":"finding","level":"INFO","id":"stor002i","check":"check_storage","message":"/tmp is mounted without noexec","controls":{"cis_v8":["10.1"]},"category":"filesystem"}'
+  echo '{"type":"summary","id":"run-y","end":"2026-12-24T10:02:00Z","counts":{"ALERT":1,"FAIL":2,"WARN":9,"INFO":2,"ERROR":1},"distinct":{"ALERT":1,"FAIL":1,"WARN":4},"categories":{"filesystem":{"ALERT":1,"FAIL":0,"WARN":6,"INFO":1,"ERROR":0},"network":{"ALERT":0,"FAIL":1,"WARN":0,"INFO":1,"ERROR":0}},"score":{"value":82,"formula":"100 - 10*ALERT - 4*FAIL - 1*WARN, each distinct finding id once, not below 0; INFO, ERROR, accepted findings and skipped checks do not count","deducted":{"ALERT":10,"FAIL":4,"WARN":4}},"skipped":1}'
+} > "$W/run2.jsonl"
+R2=$W/run2.jsonl
+sh "$X" -f xml "$R2" > "$W/run2.xml" 2> "$W/xml.err"; st=$?
+[ $st -eq 0 ] && [ ! -s "$W/xml.err" ] && [ -s "$W/run2.xml" ] &&
+  [ "`sed -n 1p "$W/run2.xml"`" = '<?xml version="1.0" encoding="UTF-8"?>' ] &&
+  grep -q '^<tigris schema="1">$' "$W/run2.xml" &&
+  ok "XML: a declaration and a tigris element that names the schema" || { bad "xml"; cat "$W/xml.err"; }
+grep -q '[^ -~	]' "$W/run2.xml" && bad "the XML is not plain ASCII" || ok "XML: plain ASCII, whatever the report held"
 if [ $havepy = Y ]; then
-  python3 - "$W/run.xml" <<'EOF' && ok "XML export parses cleanly with ElementTree" || bad "xml parse"
+  python3 - "$W/run2.xml" <<'EOF' && ok "XML: parses, and says what the report says: run, findings, text outside ASCII, acceptances, controls, skips, the whole summary" || bad "the XML's content"
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 assert root.tag == "tigris" and root.attrib["schema"] == "1"
 run = root.find("run")
-assert run is not None and run.attrib["host"] == "box"
-findings = root.findall("findings/finding")
-assert len(findings) == 14
-skips = root.findall("skips/skip")
-assert len(skips) == 1 and skips[0].attrib["check"] == "check_sudo"
+assert run.attrib == {"id": "run-y", "version": "4.3.0", "host": "box<b>|one", "os": "Linux", "release": "7.0 `uname`",
+                      "arch": "x86_64", "config": "/etc/tigris/tigris.conf", "profile": "server", "identity": "nightly",
+                      "root": "/mnt/im*age", "filesystem_scan": "false", "start": "2026-12-24T10:00:00Z"}, run.attrib
+f = root.findall("findings/finding")
+assert len(f) == 16, len(f)
+by = {}
+for x in f: by.setdefault(x.attrib["id"], []).append(x)
+a = by["fsys004a"][0]
+assert a.attrib == {"level": "ALERT", "id": "fsys004a", "category": "filesystem", "check": "check_suid"}, a.attrib
+assert [(c.attrib["framework"], c.text) for c in a.findall("controls/control")] == [
+    ("cis_v8", "4.1"), ("nist_800_53", "AC-6"), ("nist_800_53", "CM-7"),
+    ("iso_27001_2022", "8.2"), ("iso_27001_2022", "8.18"), ("cyber_essentials", "Secure configuration")]
+# a UTF-8 name is the characters it spells, a lone byte the character the
+# report made of it, a control character stays written out, a quote, a
+# backslash and a carriage return come back as themselves
+m = by["fsys013w"][0].find("message").text
+assert m == ('=HYPERLINK("http://x.invalid","click") is a dangling symlink, with a back\\slash, '
+             'an escape \\u001b[31m, a return \r, caf\u00e9, a lone \u00e9 and a tiger \U0001F405.'), repr(m)
+u = by["upd003f"][0]
+assert u.find("detail").text == 'libfoo, libbar\n\tand 1 more, said "apt"', repr(u.find("detail").text)
+assert u.find("accepted").attrib == {"reason": "=window on Friday", "until": "-"}
+assert by["lin015w"][0].find("accepted").attrib == {"reason": 'Docker "needs" it, really', "until": "2026-12-31"}
+assert by["lin002i"][0].find("message").text == "The process `sshd' is listening on socket 22 (TCP) on every interface."
+assert by["zzz999w"][0].find("controls") is None and "category" not in by["zzz999w"][0].attrib
+s = root.findall("skips/skip")
+assert len(s) == 1 and s[0].attrib == {"check": "check_sudo", "reason": "needs root"}
+sm = root.find("summary")
+assert sm.attrib == {"id": "run-y", "end": "2026-12-24T10:02:00Z", "skipped": "1"}, sm.attrib
+assert sm.find("counts").attrib == {"alert": "1", "fail": "2", "warn": "9", "info": "2", "error": "1"}
+assert sm.find("distinct").attrib == {"alert": "1", "fail": "1", "warn": "4"}
+cats = {c.attrib["name"]: c.attrib for c in sm.findall("category")}
+assert sorted(cats) == ["filesystem", "network"] and cats["filesystem"]["warn"] == "6" and cats["network"]["fail"] == "1", cats
+sc = sm.find("score")
+assert sc.attrib["value"] == "82" and sc.attrib["formula"].startswith("100 - 10*ALERT - 4*FAIL - 1*WARN"), sc.attrib
 EOF
+  # the first report's short summary, which says less
+  python3 - "$W/awk.xml" <<'EOF' && ok "XML: a summary with counts alone gives its counts, and nothing made up" || bad "the short summary"
+import sys, xml.etree.ElementTree as ET
+sm = ET.parse(sys.argv[1]).getroot().find("summary")
+assert sm.attrib == {"id": "run-x", "end": "2026-11-01T10:02:00Z", "skipped": "1"}
+assert [c.tag for c in sm] == ["counts"], [c.tag for c in sm]
+EOF
+else
+  echo "skip the XML's content: python3 is needed to parse it"
 fi
 
-sh "$X" -f compliance "$R" > "$W/run.comp.md" 2> "$W/comp.err"
-[ $? -eq 0 ] && [ ! -s "$W/comp.err" ] &&
-  grep -q '^# Tigris Compliance Rollup' "$W/run.comp.md" &&
-  grep -q '^## CIS Controls v8' "$W/run.comp.md" &&
-  grep -q '| 4.1 | FAIL | 2 | 0 | 0 | fsys004a, ssh008w |' "$W/run.comp.md" &&
-  grep -q '| Secure configuration | FAIL | 2 | 0 | 0 | fsys004a, ssh008w |' "$W/run.comp.md" &&
-  ok "compliance rollup groups controls by framework with worst status and IDs" || { bad "compliance"; cat "$W/run.comp.md"; cat "$W/comp.err"; }
+# --- the compliance rollup ---
+
+sh "$X" -f compliance "$R2" > "$W/run2.md" 2> "$W/comp.err"; st=$?
+M=$W/run2.md
+[ $st -eq 0 ] && [ ! -s "$W/comp.err" ] &&
+  grep -q '^# Tigris Compliance Rollup' "$M" && grep -q '^## CIS Controls v8' "$M" &&
+  grep -q '^## NIST SP 800-53 Rev. 5' "$M" && grep -q '^## ISO/IEC 27001:2022 Annex A' "$M" && grep -q '^## UK Cyber Essentials' "$M" &&
+  ok "rollup: a section for each of the four frameworks" || { bad "compliance"; cat "$M" "$W/comp.err"; }
+grep -q '^| 4.1 | FAIL | 2 | 0 | 0 | fsys004a, ssh008w |$' "$M" &&
+  grep -q '^| Secure configuration | FAIL | 2 | 0 | 0 | fsys004a, ssh008w |$' "$M" &&
+  grep -q '^| 10.1 | WARN | 1 | 0 | 1 | stor001w; info: stor002i |$' "$M" &&
+  ok "rollup: each control with its worst level, its counts and the ids behind them" || { bad "the rollup's rows"; cat "$M"; }
+# the order a person counts in, not a dictionary's
+cis=`sed -n '/^## CIS/,/^## NIST/p' "$M" | sed -n 's/^| \([0-9][0-9.]*\) | .*/\1/p' | tr '\n' ' '`
+nist=`sed -n '/^## NIST/,/^## ISO/p' "$M" | sed -n 's/^| \([A-Z][A-Z]-[0-9()]*\) | .*/\1/p' | tr '\n' ' '`
+[ "$cis" = "3.3 4.1 4.8 5.4 10.1 " ] && [ "$nist" = "AC-3 AC-6 AC-6(1) AC-17 CM-7 IA-2 " ] &&
+  ok "rollup: controls in the order they are counted (3.3 before 10.1, AC-3 before AC-17)" || bad "the order: CIS '$cis' NIST '$nist'"
+grep -q '^- \*\*Host:\*\* box&lt;b&gt;\\|one (Linux 7.0 \\`uname\\`, x86\\_64)$' "$M" &&
+  grep -q '^- \*\*Root audited:\*\* /mnt/im\\\*age$' "$M" &&
+  ok "rollup: what the run record says is text, never markup: tags, pipes, backticks and stars are escaped" || { bad "markup from the report"; sed -n 1,8p "$M"; }
+grep -q '^- \*\*Findings:\*\* 1 ALERT, 2 FAIL, 9 WARN, 2 INFO; score 82 of 100$' "$M" &&
+  grep -q 'not a verdict on a control' "$M" &&
+  ok "rollup: the counts and the score, and what a rollup is not" || { bad "the rollup's head"; sed -n 1,14p "$M"; }
+grep -q 'init011e\|con020c' "$M" && bad "an ERROR or CONFIG record is in the rollup" || ok "rollup: a check that could not run is evidence of nothing, and is not in it"
 
 [ $fail -eq 0 ] && echo "PASS" || { echo "--- stderr"; cat "$W"/*.err 2>/dev/null | head -20; echo FAIL; }
 exit $fail

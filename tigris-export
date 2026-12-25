@@ -42,6 +42,22 @@
 # A field that starts with =, +, -, @, a tab or a carriage return gets a
 # leading apostrophe, so that a spreadsheet does not run it as a formula.
 #
+# XML: one <tigris schema="1"> document, plain ASCII: the <run>, a
+# <finding> for each finding record with its <message>, <detail>,
+# <accepted> and <controls>, a <skip> for each check that did not run,
+# and the <summary> with its counts, distinct ids, categories and score.
+# Text outside ASCII is written as numeric references (a UTF-8 name is
+# the characters it spells); what XML 1.0 cannot hold, a control
+# character, stays written out as the report has it (\u001b).
+#
+# compliance: a Markdown page of the controls the run has findings
+# about, by framework: each control with the worst level among its open
+# findings, how many are open, accepted and informational, and their
+# ids. A control that is not listed had no finding, which is not proof
+# that it is met. ERROR and CONFIG records are evidence of nothing and
+# are left out. What the run record says is written as text, never as
+# markup.
+#
 # Exit status: 0 when the report was converted, 2 on error.
 #
 #-----------------------------------------------------------------------------
@@ -462,32 +478,92 @@ function csv_finding(rec,    id, a, acc, until) {
 
 # --- XML ---------------------------------------------------------------
 
-function xml_esc(s,    out, i, c, n) {
-  out = ""
-  for (i = 1; i <= length(s); i++) {
-    c = substr(s, i, 1); n = ord[c]
-    if (c == "&") out = out "&amp;"
-    else if (c == "<") out = out "&lt;"
-    else if (c == ">") out = out "&gt;"
-    else if (c == "\"") out = out "&quot;"
-    else if (c == "\047") out = out "&apos;"
-    else if (n >= 128) out = out sprintf("&#x%02x;", n)
-    else if (n >= 32 || n == 9 || n == 10 || n == 13) out = out c
+# A raw string of the report as XML text, plain ASCII whatever it held.
+# clean() first makes of it a JSON string that is valid (a UTF-8
+# sequence is the character it spells, a lone byte stays the U+00XX the
+# report made of it); then each character above 126 is written as a
+# numeric reference, the five characters XML keeps for itself as their
+# entities, and what XML 1.0 has no way to hold (the control characters
+# other than tab, newline and carriage return, U+FFFE and U+FFFF, half
+# a surrogate pair) stays written out as the report wrote it, \u001b,
+# as tigris-diff and the CSV show it. In an attribute a tab, a newline
+# and a carriage return are references too: a parser would turn them
+# into blanks.
+function xml_text(raw, inattr,    s, out, i, n, c, d, h, v, lo) {
+  s = clean(raw)
+  if (index(s, "\\") == 0 && s !~ xmlspecial) return s
+  out = ""; n = length(s)
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1)
+    if (c == "&") { out = out "&amp;"; continue }
+    if (c == "<") { out = out "&lt;"; continue }
+    if (c == ">") { out = out "&gt;"; continue }
+    if (c == "\047") { out = out "&apos;"; continue }
+    if (c != "\\") { out = out c; continue }
+    i++; d = substr(s, i, 1)
+    if (d == "\"") out = out "&quot;"
+    else if (d == "\\" || d == "/") out = out d
+    else if (d == "n") out = out (inattr ? "&#10;" : "\n")
+    else if (d == "t") out = out (inattr ? "&#9;" : "\t")
+    else if (d == "r") out = out "&#13;"
+    else if (d == "b") out = out "\\u0008"
+    else if (d == "f") out = out "\\u000c"
+    else if (d == "u") {
+      h = substr(s, i + 1, 4); v = hex(h); i += 4
+      if (v >= 55296 && v <= 56319) {
+        # clean() left only whole pairs: the low half follows
+        lo = hex(substr(s, i + 3, 4)); i += 6
+        out = out sprintf("&#x%x;", 65536 + (v - 55296) * 1024 + (lo - 56320))
+      }
+      else if (v == 9 || v == 10) out = out (inattr ? sprintf("&#%d;", v) : sprintf("%c", v))
+      else if (v == 13) out = out "&#13;"
+      else if (v < 32 || v == 65534 || v == 65535) out = out "\\u" h
+      else if (v == 38) out = out "&amp;"
+      else if (v == 60) out = out "&lt;"
+      else if (v == 62) out = out "&gt;"
+      else if (v == 34) out = out "&quot;"
+      else if (v == 39) out = out "&apos;"
+      else if (v < 127) out = out sprintf("%c", v)
+      else out = out sprintf("&#x%x;", v)
+    }
+    else out = out "\\" d
   }
   return out
 }
-function xml_attr(k, v) { return (v == "" ? "" : " " k "=\"" xml_esc(v) "\"") }
-function xml_finding(rec,    id, lvl, cat, chk, msg, det, a, acc, reason, until, csub, fk, ci, cn, vals, j) {
-  id = text(get(rec, "id")); lvl = text(get(rec, "level"))
-  cat = text(get(rec, "category")); chk = text(get(rec, "check"))
-  msg = text(get(rec, "message")); det = text(get(rec, "detail"))
-  xfind[++nxfind] = "    <finding" xml_attr("level", lvl) xml_attr("id", id) xml_attr("category", cat) xml_attr("check", chk) ">\n" \
-    "      <message>" xml_esc(msg) "</message>\n"
-  if (det != "") xfind[nxfind] = xfind[nxfind] "      <detail>" xml_esc(det) "</detail>\n"
+# NAME="VALUE" for a raw string of the report; nothing when it is empty
+function xml_attr(k, raw) { return (raw == "" ? "" : " " k "=\"" xml_text(raw, 1) "\"") }
+# the number after "KEY": in an object of the report, "" when there is none
+function num(obj, key,    i, t) {
+  i = index(obj, "\"" key "\":")
+  if (i == 0) return ""
+  t = substr(obj, i + length(key) + 3)
+  if (match(t, /^-?[0-9]+/)) return substr(t, 1, RLENGTH)
+  return ""
+}
+# the object that is the value of "KEY": in a record, braces and all, ""
+# when there is none. Counts, distinct and deducted hold numbers alone,
+# so their first closing brace is their own.
+function flatobj(rec, key,    i, t, e) {
+  i = index(rec, "\"" key "\":{")
+  if (i == 0) return ""
+  t = substr(rec, i + length(key) + 3)
+  e = index(t, "}")
+  return (e ? substr(t, 1, e) : "")
+}
+function levels(obj, names,    a, n, i, out, v) {
+  n = split(names, a, " "); out = ""
+  for (i = 1; i <= n; i++) { v = num(obj, a[i]); if (v != "") out = out " " tolower(a[i]) "=\"" v "\"" }
+  return out
+}
+function xml_finding(rec,    a, acc, csub, ci, fws, fk, cn, vals, j) {
+  xfind[++nxfind] = "    <finding" xml_attr("level", get(rec, "level")) xml_attr("id", get(rec, "id")) \
+    xml_attr("category", get(rec, "category")) xml_attr("check", get(rec, "check")) ">\n" \
+    "      <message>" xml_text(get(rec, "message"), 0) "</message>\n"
+  if (get(rec, "detail") != "") xfind[nxfind] = xfind[nxfind] "      <detail>" xml_text(get(rec, "detail"), 0) "</detail>\n"
   a = index(rec, "\"accepted\":{")
   if (a) {
-    acc = substr(rec, a); reason = text(get(acc, "reason")); until = text(get(acc, "until"))
-    xfind[nxfind] = xfind[nxfind] "      <accepted" xml_attr("reason", reason) xml_attr("until", until) "/>\n"
+    acc = substr(rec, a)
+    xfind[nxfind] = xfind[nxfind] "      <accepted" xml_attr("reason", get(acc, "reason")) xml_attr("until", get(acc, "until")) "/>\n"
   }
   a = index(rec, "\"controls\":{")
   if (a) {
@@ -499,25 +575,29 @@ function xml_finding(rec,    id, lvl, cat, chk, msg, det, a, acc, reason, until,
     for (fk = 1; fk <= 4; fk++) {
       cn = extract_arr(csub, fws[fk], vals)
       for (j = 1; j <= cn; j++)
-        xfind[nxfind] = xfind[nxfind] "        <control" xml_attr("framework", fws[fk]) ">" xml_esc(vals[j]) "</control>\n"
+        xfind[nxfind] = xfind[nxfind] "        <control framework=\"" fws[fk] "\">" xml_text(vals[j], 0) "</control>\n"
     }
     xfind[nxfind] = xfind[nxfind] "      </controls>\n"
   }
   xfind[nxfind] = xfind[nxfind] "    </finding>\n"
 }
 function xml_skip(rec) {
-  xskip[++nxskip] = "    <skip" xml_attr("check", text(get(rec, "check"))) xml_attr("reason", text(get(rec, "reason"))) "/>\n"
+  xskip[++nxskip] = "    <skip" xml_attr("check", get(rec, "check")) xml_attr("reason", get(rec, "reason")) "/>\n"
 }
-function xml_emit(    i) {
+function xml_emit(    i, fs, cats, p, e, name, obj, sc, v) {
   printf "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
   printf "<tigris schema=\"1\">\n"
   if (run != "") {
-    printf "  <run%s%s%s%s%s%s%s%s%s%s/>\n", \
-      xml_attr("id", text(get(run, "id"))), xml_attr("version", text(get(run, "version"))), \
-      xml_attr("host", text(get(run, "host"))), xml_attr("os", text(get(run, "os"))), \
-      xml_attr("release", text(get(run, "release"))), xml_attr("arch", text(get(run, "arch"))), \
-      xml_attr("profile", text(get(run, "profile"))), xml_attr("identity", text(get(run, "identity"))), \
-      xml_attr("root", text(get(run, "root"))), xml_attr("start", text(get(run, "start")))
+    fs = ""
+    if (index(run, "\"filesystem_scan\":true")) fs = " filesystem_scan=\"true\""
+    else if (index(run, "\"filesystem_scan\":false")) fs = " filesystem_scan=\"false\""
+    printf "  <run%s%s%s%s%s%s%s%s%s%s%s%s/>\n", \
+      xml_attr("id", get(run, "id")), xml_attr("version", get(run, "version")), \
+      xml_attr("host", get(run, "host")), xml_attr("os", get(run, "os")), \
+      xml_attr("release", get(run, "release")), xml_attr("arch", get(run, "arch")), \
+      xml_attr("config", get(run, "config")), xml_attr("profile", get(run, "profile")), \
+      xml_attr("identity", get(run, "identity")), xml_attr("root", get(run, "root")), fs, \
+      xml_attr("start", get(run, "start"))
   }
   printf "  <findings>\n"
   for (i = 1; i <= nxfind; i++) printf "%s", xfind[i]
@@ -528,16 +608,43 @@ function xml_emit(    i) {
     printf "  </skips>\n"
   }
   if (summary != "") {
-    printf "  <summary%s%s/>\n", xml_attr("id", text(get(summary, "id"))), xml_attr("end", text(get(summary, "end")))
+    # what the summary record says, said again: the counts by level, the
+    # distinct ids, each category, the score with its formula
+    v = num(summary, "skipped")
+    printf "  <summary%s%s%s>\n", xml_attr("id", get(summary, "id")), xml_attr("end", get(summary, "end")), (v == "" ? "" : " skipped=\"" v "\"")
+    obj = flatobj(summary, "counts")
+    if (obj != "") printf "    <counts%s/>\n", levels(obj, "ALERT FAIL WARN INFO ERROR")
+    obj = flatobj(summary, "distinct")
+    if (obj != "") printf "    <distinct%s/>\n", levels(obj, "ALERT FAIL WARN")
+    p = index(summary, "\"categories\":{")
+    if (p) {
+      cats = substr(summary, p + 14)
+      # "name":{numbers},"name":{numbers}} : one category at a time
+      while (substr(cats, 1, 1) == "\"") {
+        name = jstr(cats, 1); cats = substr(cats, JEND)
+        if (substr(cats, 1, 2) != ":{") break
+        e = index(cats, "}"); if (!e) break
+        printf "    <category name=\"%s\"%s/>\n", xml_text(name, 1), levels(substr(cats, 2, e - 1), "ALERT FAIL WARN INFO ERROR")
+        cats = substr(cats, e + 1)
+        if (substr(cats, 1, 1) == ",") cats = substr(cats, 2)
+      }
+    }
+    p = index(summary, "\"score\":{")
+    if (p) {
+      sc = substr(summary, p + 8)
+      v = num(sc, "value")
+      printf "    <score%s%s/>\n", (v == "" ? "" : " value=\"" v "\""), xml_attr("formula", get(sc, "formula"))
+    }
+    printf "  </summary>\n"
   }
   printf "</tigris>\n"
 }
 
 # --- Compliance rollup -------------------------------------------------
 
-# extract_arr OBJ KEY OUT: pull string elements of "KEY":["a","b"] into OUT[1..n]
+# extract_arr OBJ KEY OUT: the strings of "KEY":["a","b"] in OUT[1..n], raw
 function extract_arr(obj, key, out,    p, s, e, n, q1, q2, rest) {
-  delete out
+  split("", out)
   p = index(obj, "\"" key "\":[")
   if (!p) return 0
   s = substr(obj, p + length(key) + 4)
@@ -549,15 +656,44 @@ function extract_arr(obj, key, out,    p, s, e, n, q1, q2, rest) {
     q1 = index(rest, "\""); if (!q1) break
     rest = substr(rest, q1 + 1)
     q2 = index(rest, "\""); if (!q2) break
-    out[++n] = text(substr(rest, 1, q2 - 1))
+    out[++n] = substr(rest, 1, q2 - 1)
     rest = substr(rest, q2 + 1)
   }
   return n
 }
+# The name of a control as a key that sorts the way a person counts: every run
+# of digits padded to eight, so 3.3 comes before 10.1 and AC-3 before
+# AC-17.
+function natkey(s,    out) {
+  out = ""
+  while (s != "") {
+    if (match(s, /^[0-9]+/)) { out = out sprintf("%08d", substr(s, 1, RLENGTH) + 0); s = substr(s, RLENGTH + 1) }
+    else if (match(s, /^[^0-9]+/)) { out = out substr(s, 1, RLENGTH); s = substr(s, RLENGTH + 1) }
+    else break
+  }
+  return out
+}
+# Text of the report inside a Markdown line: nothing in it is markup. The
+# host, the release and the root of a run are whatever the audited system
+# says they are.
+function md(s,    out, i, n, c) {
+  out = ""; n = length(s)
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1)
+    if (c == "&") out = out "&amp;"
+    else if (c == "<") out = out "&lt;"
+    else if (c == ">") out = out "&gt;"
+    else if (c == "\n" || c == "\r" || c == "\t") out = out " "
+    else if (index("\\`*_|[]#", c) > 0) out = out "\\" c
+    else out = out c
+  }
+  return out
+}
 
-function comp_finding(rec,    id, lvl, a, is_acc, csub, ci, fws, fk, fw, vals, cn, j, k, sev) {
+function comp_finding(rec,    id, lvl, a, is_acc, csub, ci, fws, fk, fw, vals, cn, j, k, sev, c) {
   id = text(get(rec, "id")); lvl = text(get(rec, "level"))
   if (lvl == "ERROR" || lvl == "CONFIG") return
+  if (id !~ /^[a-z0-9]+$/) return
   is_acc = (index(rec, "\"accepted\":{") > 0)
   a = index(rec, "\"controls\":{")
   if (!a) return
@@ -568,8 +704,9 @@ function comp_finding(rec,    id, lvl, a, is_acc, csub, ci, fws, fk, fw, vals, c
     fw = fws[fk]
     cn = extract_arr(csub, fw, vals)
     for (j = 1; j <= cn; j++) {
-      k = fw SUBSEP vals[j]
-      if (!(k in cseen)) { cseen[k] = 1; ckeys[fw, ++ccnt[fw]] = vals[j] }
+      c = text(vals[j])
+      k = fw SUBSEP c
+      if (!(k in cseen)) { cseen[k] = 1; ckeys[fw, ++ccnt[fw]] = c }
       if (is_acc) {
         cacc[k]++
         if (!((k, id) in cid_acc)) { cid_acc[k, id] = 1; cids_acc[k] = (cids_acc[k] ? cids_acc[k] ", " : "") id }
@@ -586,24 +723,34 @@ function comp_finding(rec,    id, lvl, a, is_acc, csub, ci, fws, fk, fw, vals, c
   }
 }
 
-function comp_emit(    fws, titles, fk, fw, n, i, j, t, arr, k, status, ids) {
+function comp_emit(    fws, titles, fk, fw, n, i, j, t, arr, key, k, status, ids, obj, sc, v, line) {
   printf "# Tigris Compliance Rollup\n\n"
   if (run != "") {
-    printf "- **Host:** %s (%s %s, %s)\n", text(get(run, "host")), text(get(run, "os")), text(get(run, "release")), text(get(run, "arch"))
-    printf "- **Run:** %s (%s)\n", text(get(run, "id")), text(get(run, "start"))
-    if (text(get(run, "profile")) != "") printf "- **Profile:** %s\n", text(get(run, "profile"))
-    if (text(get(run, "identity")) != "") printf "- **Identity:** %s\n", text(get(run, "identity"))
+    printf "- **Host:** %s (%s %s, %s)\n", md(text(get(run, "host"))), md(text(get(run, "os"))), md(text(get(run, "release"))), md(text(get(run, "arch")))
+    printf "- **Run:** %s (%s)\n", md(text(get(run, "id"))), md(text(get(run, "start")))
+    if (get(run, "root") != "") printf "- **Root audited:** %s\n", md(text(get(run, "root")))
+    if (get(run, "profile") != "") printf "- **Profile:** %s\n", md(text(get(run, "profile")))
+    if (get(run, "identity") != "") printf "- **Identity:** %s\n", md(text(get(run, "identity")))
   }
-  printf "\n"
+  if (summary != "") {
+    obj = flatobj(summary, "counts"); line = ""
+    split("ALERT FAIL WARN INFO", fws, " ")
+    for (i = 1; i <= 4; i++) { v = num(obj, fws[i]); if (v != "") line = line (line == "" ? "" : ", ") v " " fws[i] }
+    i = index(summary, "\"score\":{")
+    sc = (i ? num(substr(summary, i + 8), "value") : "")
+    if (line != "") printf "- **Findings:** %s%s\n", line, (sc == "" ? "" : "; score " sc " of 100")
+  }
+  printf "\nThe controls this run has findings about. A finding is evidence for an\nassessment, not a verdict on a control, and a control that is not listed\nhad no finding: that is not proof that it is met.\n\n"
   split("cis_v8|nist_800_53|iso_27001_2022|cyber_essentials", fws, "|")
   split("CIS Controls v8|NIST SP 800-53 Rev. 5|ISO/IEC 27001:2022 Annex A|UK Cyber Essentials", titles, "|")
   for (fk = 1; fk <= 4; fk++) {
     fw = fws[fk]; n = ccnt[fw] + 0
     printf "## %s\n\n", titles[fk]
     if (n == 0) { printf "No mapped findings in this report.\n\n"; continue }
-    delete arr
-    for (i = 1; i <= n; i++) arr[i] = ckeys[fw, i]
-    for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (arr[j] < arr[i]) { t = arr[i]; arr[i] = arr[j]; arr[j] = t }
+    split("", arr); split("", key)
+    for (i = 1; i <= n; i++) { arr[i] = ckeys[fw, i]; key[i] = natkey(arr[i]) }
+    for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (key[j] < key[i]) {
+      t = arr[i]; arr[i] = arr[j]; arr[j] = t; t = key[i]; key[i] = key[j]; key[j] = t }
     printf "| Control | Status | Open | Accepted | Info | Finding IDs |\n"
     printf "|---|---|---:|---:|---:|---|\n"
     for (i = 1; i <= n; i++) {
@@ -614,7 +761,7 @@ function comp_emit(    fws, titles, fk, fw, n, i, j, t, arr, k, status, ids) {
       ids = cids_open[k]
       if (cids_acc[k] != "") ids = (ids ? ids "; " : "") "accepted: " cids_acc[k]
       if (cids_info[k] != "") ids = (ids ? ids "; " : "") "info: " cids_info[k]
-      printf "| %s | %s | %d | %d | %d | %s |\n", arr[i], status, copen[k] + 0, cacc[k] + 0, cinfo[k] + 0, ids
+      printf "| %s | %s | %d | %d | %d | %s |\n", md(arr[i]), status, copen[k] + 0, cacc[k] + 0, cinfo[k] + 0, ids
     }
     printf "\n"
   }
@@ -624,6 +771,9 @@ BEGIN {
   fmt = ENVIRON["TIGRIS_EXPORT_FORMAT"]; metadir = ENVIRON["TIGRIS_EXPORT_META"]
   site = "https://creativeheadz.github.io/tigris/"
   for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
+  # the characters XML keeps for itself (a string, not a /regex/: the
+  # quote is written by its number)
+  xmlspecial = "[&<>\"\047]"
   if (fmt == "csv") print "host,run,time,level,id,category,check,message,detail,accepted_reason,accepted_until,controls"
   else if (fmt == "sarif") printf "{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[\n"
 }

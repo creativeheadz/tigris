@@ -290,13 +290,17 @@ its date passes:
 ```
 
 **Export.** `tigris-export` converts a run's JSON report to SARIF
-2.1.0 for a code-scanning dashboard, or to CSV for a spreadsheet
-(a field that opens with `=`, `+`, `-` or `@` is guarded, so it
-cannot become a formula):
+2.1.0 for a code-scanning dashboard, to CSV for a spreadsheet (a field
+that opens with `=`, `+`, `-` or `@` is guarded, so it cannot become a
+formula), to XML for the tools that want it, or to a compliance rollup:
+a Markdown page of the controls the run has findings about, framework
+by framework, with the ids behind each.
 
 ```sh
-./tigris-export -f sarif > report.sarif   # the last run in log/
+./tigris-export -f sarif > report.sarif        # the last run in log/
 ./tigris-export -f csv -o findings.csv old.jsonl
+./tigris-export -f compliance > controls.md    # for an assessor, or a CI summary
+./tigris-export -f xml -o report.xml
 ```
 
 **Webhook.** `--webhook URL` (or `Tigris_Webhook_URL` in `tigris.conf`)
