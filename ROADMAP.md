@@ -149,6 +149,16 @@ fast the disks can be walked (a bare `find` over the same disks takes
 
 ## What has shipped
 
+**On master since 4.3.1:**
+- [x] `.github/workflows/action-selftest.yml`: the GitHub Action on a
+  real GitHub runner, started by hand. It uses the Action as a
+  workflow of anyone's would, on an image unpacked into a directory
+  and on the runner itself, and holds what came out against what was
+  asked for: the reports where the outputs say, the run record, SARIF
+  that is SARIF, an audit that ran as root and skipped nothing for
+  lack of it. Its first run, against the Action as released in 4.3.1,
+  passed: 33 results for a Debian image, 295 for the runner.
+
 **Released: 4.3.1 (25 December 2026).** What a review of the 4.2.0 and 4.3.0
 batch found on 24 and 25 December 2026, and what was done about it. The
 full list is in `CHANGES`.
@@ -224,10 +234,11 @@ full list is in `CHANGES`.
   to 210, and as many on every host that runs the agent. To decide: one
   finding for a package's files missing under one directory, past some
   count, or an acceptance for the fleet.
-- [~] **Publish it.** 4.2.0 and 4.3.0 have no artefacts and the website
-  showed 4.1.0, whose own release is still a draft. This tag builds and
-  attaches everything; the release and Pages workflows changed above
-  run on GitHub for the first time with it, and are to be watched.
+- [x] **Published (25 December 2026).** 4.3.1 is on GitHub with its 21
+  artefacts, the sums and ten signatures proven from a download; the
+  container image is on ghcr, the website follows the release again,
+  COPR has the build, and 4.1.0, a draft since November, is published.
+  The changed release and Pages workflows ran clean the first time.
 
 **Released: 4.3.0 (8 December 2026).** Windows PowerShell engine
 (`windows/tigris.ps1` + 14 checks, 43 finding ids), compliance rollup

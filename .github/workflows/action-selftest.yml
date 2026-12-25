@@ -1,0 +1,107 @@
+name: Action self-test
+
+# The GitHub Action (action.yml) on a real GitHub runner, started by hand
+# from the Actions tab. Nothing starts it otherwise.
+#
+# tests/action_check.sh cuts the Action's script out and runs it on every
+# push, with the runner's variables pointed at files. What that cannot
+# show is the part only GitHub reads: the Action's own description, its
+# inputs reaching the script, its outputs reaching the next step, sudo on
+# a hosted runner. The Action of 4.3.0 was tagged without ever having run
+# anywhere, and it could not start. This job uses the Action from this
+# checkout twice, as a workflow of anyone's would:
+#
+# - on an image unpacked into a directory (root:), with the container
+#   profile;
+# - on the runner itself, with the quick profile.
+#
+# Then it holds what came out against what was asked for: the reports
+# where the outputs say they are, a run record that names the root and
+# the identity, SARIF that is SARIF, an audit that ran as root (sudo:
+# auto) and skipped nothing for lack of it. The compliance rollup is on
+# the run's summary page, for a person to look at. fail-on is none: the
+# findings are the runner's and the image's own business. Nothing is
+# uploaded to code scanning. The image is unpacked outside the checkout:
+# with "uses: ./" the checkout is the Action's own directory, which the
+# Action closes to group and others before it runs anything from it.
+#
+# Only on GitHub: the Gitea runners run the suite instead.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: The Action on a GitHub runner
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: An image to audit, unpacked with its owners
+        run: |
+          mkdir "$RUNNER_TEMP/rootfs"
+          docker export "$(docker create debian:stable)" | sudo tar -C "$RUNNER_TEMP/rootfs" -xf -
+      - name: The Action on the unpacked image
+        id: image
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/rootfs
+          profile: container
+          identity: selftest-image
+          fail-on: none
+          sarif-file: image.sarif
+      - name: The Action on the runner itself
+        id: host
+        uses: ./
+        with:
+          profile: quick
+          identity: selftest-host
+          fail-on: none
+          sarif-file: host.sarif
+      - name: What came out, held against what was asked for
+        env:
+          IMAGE_SARIF: ${{ steps.image.outputs.sarif-file }}
+          IMAGE_JSONL: ${{ steps.image.outputs.jsonl-file }}
+          IMAGE_REPORT: ${{ steps.image.outputs.report-file }}
+          IMAGE_EXIT: ${{ steps.image.outputs.exit-code }}
+          HOST_SARIF: ${{ steps.host.outputs.sarif-file }}
+          HOST_JSONL: ${{ steps.host.outputs.jsonl-file }}
+          HOST_REPORT: ${{ steps.host.outputs.report-file }}
+          HOST_EXIT: ${{ steps.host.outputs.exit-code }}
+        run: |
+          fail=0
+          ok()  { echo "ok   $1"; }
+          bad() { echo "FAIL $1"; fail=1; }
+          for v in IMAGE_SARIF IMAGE_JSONL IMAGE_REPORT IMAGE_EXIT HOST_SARIF HOST_JSONL HOST_REPORT HOST_EXIT; do
+            eval "x=\$$v"
+            [ -n "$x" ] || bad "the output behind $v is empty"
+          done
+          [ "$IMAGE_SARIF" = image.sarif ] && [ "$HOST_SARIF" = host.sarif ] && ok "sarif-file comes back as it was given" || bad "sarif-file: $IMAGE_SARIF, $HOST_SARIF"
+          for f in "$IMAGE_SARIF" "$IMAGE_JSONL" "$IMAGE_REPORT" "$HOST_SARIF" "$HOST_JSONL" "$HOST_REPORT"; do
+            [ -s "$f" ] && [ -r "$f" ] || bad "$f is not a file this job can read"
+          done
+          [ $fail -eq 0 ] && ok "the six reports are where the outputs say, and this job can read them"
+          case "$IMAGE_EXIT" in 0|2|3|4|5) ok "the image audit ran: exit $IMAGE_EXIT" ;; *) bad "the image audit: exit $IMAGE_EXIT" ;; esac
+          case "$HOST_EXIT" in 0|2|3|4|5) ok "the runner audit ran: exit $HOST_EXIT" ;; *) bad "the runner audit: exit $HOST_EXIT" ;; esac
+          grep -q '"type":"run".*"profile":"container".*"root":"[^"]*rootfs".*"identity":"selftest-image"' "$IMAGE_JSONL" &&
+            ok "the image's run record names the profile, the root and the identity" || { bad "the image's run record"; sed -n 1p "$IMAGE_JSONL"; }
+          grep -q '"type":"run".*"profile":"quick".*"identity":"selftest-host"' "$HOST_JSONL" && ! grep -q '"type":"run".*"root":' "$HOST_JSONL" &&
+            ok "the runner's run record names the profile and the identity, and no root" || { bad "the runner's run record"; sed -n 1p "$HOST_JSONL"; }
+          for j in "$IMAGE_JSONL" "$HOST_JSONL"; do
+            tail -1 "$j" | grep -q '^{"type":"summary"' || bad "$j does not end in a summary: the run was cut short"
+            # (grep -c says 0 and fails with it; this shell stops at a failure)
+            n=$(grep -c '"type":"skip".*"reason":"needs root"' "$j" || true)
+            [ "$n" -eq 0 ] || { bad "$n checks were skipped for lack of root in $j: sudo: auto did not make the audit root's"; grep '"reason":"needs root"' "$j" | head -5; }
+          done
+          [ $fail -eq 0 ] && ok "both audits finished, as root: no check was skipped for lack of it"
+          for s in "$IMAGE_SARIF" "$HOST_SARIF"; do
+            python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["version"] == "2.1.0" and d["runs"][0]["tool"]["driver"]["name"]; print("ok   %s is SARIF 2.1.0 with %d results" % (sys.argv[1], len(d["runs"][0]["results"])))' "$s" || bad "$s is not SARIF"
+          done
+          echo "--- the image, as the text report has it (its end):"
+          tail -12 "$IMAGE_REPORT"
+          echo "--- the runner:"
+          tail -12 "$HOST_REPORT"
+          exit $fail
