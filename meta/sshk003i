@@ -2,8 +2,20 @@ Id: sshk003i
 Severity: INFO
 Category: ssh
 Check: check_ssh_keys
-Fix: Restrict keys in /root/.ssh/authorized_keys with from="..." or command="...", or disable direct root SSH login.
-References: sshd_config(5); authorized_keys(5)
+Fix: Put from="ADDRESS" and command="..." before a key that is there for one job; give people a personal account and sudo instead of root's key.
+References: sshd(8); sshd_config(5)
 Controls: CIS 4.1, 5.4; NIST AC-3, IA-5, SC-13; ISO 8.2, 8.3, 8.24; CE Secure configuration, User access control
 
-/root/.ssh/authorized_keys contains key(s) without from= or command= restrictions. Where root SSH login is needed for automation or backups, scoping keys to a source address and forced command limits the blast radius of a leaked key.
+The authorized_keys file of root (of any account with uid 0) holds
+keys with neither from= nor command= in front of them: whoever has the
+private half logs in as root from anywhere and does anything. That is
+how most servers are run, which is why this is an INFO and not a
+warning, and it is worth knowing how many such keys there are.
+
+A key that exists for one job (a backup that pulls, a deployment that
+pushes) can be held to it: from="192.0.2.10" limits where it may come
+from, command="/usr/local/bin/backup" what it may run, and restrict
+switches off forwarding and the terminal. A key that belongs to a
+person is better in that person's own account, with sudo: the log then
+says who did what. PermitRootLogin in sshd_config (check_ssh, ssh008w)
+decides whether root's keys are used at all.

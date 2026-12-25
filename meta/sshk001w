@@ -2,8 +2,17 @@ Id: sshk001w
 Severity: WARN
 Category: ssh
 Check: check_ssh_keys
-Fix: Replace ssh-dss (DSA) keys in authorized_keys with ssh-ed25519 or RSA >= 3072 bits.
-References: sshd(8); authorized_keys(5); OpenSSH legacy deprecation
+Fix: Take the ssh-dss lines out of the authorized_keys file and give their owners an Ed25519 key (ssh-keygen -t ed25519).
+References: sshd(8); ssh-keygen(1)
 Controls: CIS 4.1, 5.4; NIST AC-3, IA-5, SC-13; ISO 8.2, 8.3, 8.24; CE Secure configuration, User access control
 
-An authorized_keys file contains one or more deprecated DSA (ssh-dss) keys. DSA keys are limited to 1024 bits, weak against modern cryptanalysis, and removed from current OpenSSH.
+An authorized_keys file holds a DSA key (a line whose key type is
+ssh-dss). DSA keys are 1024 bits and no more, which stopped being
+enough years ago: OpenSSH has refused them by default since 7.0 (2015)
+and OpenSSH 10 cannot use them at all. On a current sshd the line is
+dead weight; on an old one, or one where someone switched DSA back on,
+it is a login anyone who breaks a 1024-bit key can use.
+
+Remove the line and have its owner make a new key: ssh-keygen -t
+ed25519, or RSA of 3072 bits or more where Ed25519 is not accepted.
+The detail names the file and the account.

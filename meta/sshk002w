@@ -2,8 +2,22 @@ Id: sshk002w
 Severity: WARN
 Category: ssh
 Check: check_ssh_keys
-Fix: Run 'chmod 700 ~/.ssh' and 'chmod 600 ~/.ssh/authorized_keys'.
-References: sshd(8); authorized_keys(5)
+Fix: Give the directory and the file back to the account: chown USER ~USER/.ssh ~USER/.ssh/authorized_keys; chmod 700 ~USER/.ssh; chmod 600 ~USER/.ssh/authorized_keys.
+References: sshd(8); sshd_config(5)
 Controls: CIS 4.1, 5.4; NIST AC-3, IA-5, SC-13; ISO 8.2, 8.3, 8.24; CE Secure configuration, User access control
 
-A user's .ssh directory or authorized_keys file is writable by group or others. Another local user can append their own SSH public key and log in as that account.
+An account's .ssh directory or its authorized_keys file can be written
+by someone other than the account and root: its group may write it,
+anyone may, or it belongs to another account altogether. Whoever can
+write there can add a key of their own and log in as that account, no
+password asked. A group that is the account's alone (its own primary
+group, with nobody else in it) is not somebody else, and is not
+reported.
+
+sshd's StrictModes, on by default, refuses to use keys kept like this,
+so on most systems the first sign is a key that mysteriously does not
+work. Where StrictModes was switched off to make it work, the door is
+open. A file that is a symbolic link is judged by what it leads to.
+
+Give both back to the account (or to root, where root manages the
+keys) and close the modes: 700 for the directory, 600 for the file.
