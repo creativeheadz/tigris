@@ -220,9 +220,11 @@ do
     done
   fi
   if [ -n "$pcmd" ]; then
-    perr=`$pcmd >/dev/null 2>&1`
+    # run once, what it says on standard error kept: it was run twice,
+    # and the copy meant to explain a failure had been sent to /dev/null
+    perr=`$pcmd 2>&1 >/dev/null`
     prc=$?
-    pwarn=`$pcmd 2>&1 >/dev/null | $GREP -i -E '(warning|fatal|error):' | $SED -n 1p`
+    pwarn=`printf '%s\n' "$perr" | $GREP -i -E '(warning|fatal|error):' | $SED -n 1p`
     if [ "$prc" -ne 0 ] || [ -n "$pwarn" ]; then
       [ -z "$pwarn" ] && pwarn=`printf '%s\n' "$perr" | $GREP . | $SED -n 1p`
       message WARN mail005w "Run 'postconf -n' and fix the reported errors or warnings in $c." "Postfix configuration check (postconf) reported problems${pwarn:+ ($pwarn)}: unused, overridden or invalid parameters can silently disable security settings."

@@ -113,8 +113,14 @@ cp "$W/tigris.conf.base" "$W/tigris.conf"
 ( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_containers ) 2>&1 |
   awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
   tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/out"
-has '--WARN-- [cont013w] docker info reports 1 daemon warning(s) (first: No swap limit support).' &&
-  ok "docker info warnings: cont013w" || { bad "docker info warn"; cat "$W/out"; }
+has '--WARN-- [cont013w] docker info reports a daemon warning: No swap limit support.' &&
+  ok "docker info with one warning: cont013w, in the singular" || { bad "docker info warn"; cat "$W/out"; }
+printf '#!/bin/sh\necho "WARNING: No swap limit support" >&2\necho "WARNING: bridge-nf-call-iptables is disabled" >&2\n' > "$W/dinfo-warn"
+( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_containers ) 2>&1 |
+  awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
+  tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/out"
+has '[cont013w] docker info reports 2 daemon warnings, the first: No swap limit support.' &&
+  ok "with two: counted, the first quoted" || { bad "docker info warns"; cat "$W/out"; }
 cp "$W/tigris.conf.base" "$W/tigris.conf"
 { echo "Tigris_Sysctl_Root='$r'"; echo "Tigris_Container_List_Cmd='sh $W/list'"; echo "Tigris_Docker_Info_Cmd='sh $W/dinfo-ok'"; } >> "$W/tigris.conf"
 ( cd "$W" && TIGERHOMEDIR=$W sh ./systems/Linux/2/check_containers ) 2>&1 |

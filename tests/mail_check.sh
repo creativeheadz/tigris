@@ -232,6 +232,9 @@ PO=$W/pfos; mkdir -p "$PO/etc/postfix"
 printf 'disable_vrfy_command = yes\nsmtpd_banner = $myhostname ESMTP (Ubuntu)\n' > "$PO/etc/postfix/main.cf"
 printf '#!/bin/sh\necho "postconf: warning: /etc/postfix/main.cf: unused parameter: foo=bar" >&2\nexit 0\n' > "$W/pc-warn"
 printf '#!/bin/sh\nexit 0\n' > "$W/pc-ok"
+# a postconf that fails and says why without the word warning or error,
+# and one that is run more than once
+printf '#!/bin/sh\necho x >> "%s/pc-runs"\necho "postconf: cannot open /etc/postfix/main.cf" >&2\nexit 1\n' "$W" > "$W/pc-fail"
 cp "$W/tigris.conf.base" "$W/tigris.conf"
 { echo "Tigris_Show_INFO_Msgs=Y"; echo "Tigris_Postconf_Cmd='sh $W/pc-warn'"; } >> "$W/tigris.conf"
 ( cd "$W" && TIGERHOMEDIR=$W TIGRIS_ROOT="$PO" sh ./systems/Linux/2/check_mail ) 2>&1 |
@@ -246,6 +249,14 @@ cp "$W/tigris.conf.base" "$W/tigris.conf"
   awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
   tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/pfos.out" || true
 ! grep -q 'mail005w' "$W/pfos.out" && ok "postconf clean: no mail005w" || { bad "postconf ok"; cat "$W/pfos.out"; }
+cp "$W/tigris.conf.base" "$W/tigris.conf"
+{ echo "Tigris_Postconf_Cmd='sh $W/pc-fail'"; } >> "$W/tigris.conf"
+( cd "$W" && TIGERHOMEDIR=$W TIGRIS_ROOT="$PO" sh ./systems/Linux/2/check_mail ) 2>&1 |
+  awk '/^--/ { if (l != "") print l; l = $0; next } /^ / { sub(/^ +/, " "); l = l $0; next } { if (l != "") print l; l = "" } END { if (l != "") print l }' |
+  tr -s ' ' | grep '^--' | grep -v '^--CONFIG--' > "$W/pfos.out" || true
+has '[mail005w] Postfix configuration check (postconf) reported problems (postconf: cannot open /etc/postfix/main.cf)' "$W/pfos.out" &&
+  [ "`grep -c x "$W/pc-runs"`" = 1 ] &&
+  ok "a postconf that fails is quoted, and was run once" || { bad "postconf fails"; cat "$W/pfos.out"; cat "$W/pc-runs" 2>/dev/null | wc -l; }
 
 [ $fail -eq 0 ] && echo "PASS"
 exit $fail

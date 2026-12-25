@@ -192,7 +192,11 @@ if [ -n "$infocmd" ]; then
   if [ -n "$dwarns" ]; then
     nw=`printf '%s\n' "$dwarns" | $GREP -c .`
     firstw=`printf '%s\n' "$dwarns" | $SED -n 1p`
-    message WARN cont013w "Run 'docker info' and address the reported daemon warnings." "docker info reports $nw daemon warning(s)${firstw:+ (first: $firstw)}."
+    if [ "$nw" = 1 ]; then
+      message WARN cont013w "Run 'docker info' and see to what it warns of." "docker info reports a daemon warning: $firstw."
+    else
+      message WARN cont013w "Run 'docker info' and see to what it warns of." "docker info reports $nw daemon warnings, the first: $firstw."
+    fi
   fi
 fi
 
