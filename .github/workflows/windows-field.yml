@@ -40,7 +40,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $bad = 0
           foreach ($ps in 'powershell', 'pwsh') {
-            foreach ($case in @(@('weak', 4), @('weak2', 4), @('weak3', 3), @('broken', 4), @('clean', 0))) {
+            foreach ($case in @(@('weak', 4), @('weak2', 3), @('weak3', 3), @('broken', 4), @('runner', 3), @('clean', 0))) {
               $name = $case[0]; $want = $case[1]
               $dir = "out\fixtures\$ps\$name"
               New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -103,6 +103,17 @@ jobs:
             $ap | Select-Object -First 2
             $ap | Where-Object { $_ -match ',(Logon|Account Lockout|User Account Management|Audit Policy Change|Process Creation),' } | ForEach-Object { "[$_]" } }
           Show 'net accounts' { & net.exe accounts }
+          Show 'the same policy through ADSI, which has no language in it (PowerShell 7)' {
+            $c = [ADSI]"WinNT://$env:COMPUTERNAME"
+            "MinPasswordLength=$($c.MinPasswordLength.Value) MaxBadPasswordsAllowed=$($c.MaxBadPasswordsAllowed.Value) AutoUnlockInterval=$($c.AutoUnlockInterval.Value)" }
+          Show 'and under Windows PowerShell 5.1' {
+            & powershell -NoProfile -NonInteractive -Command '$c = [ADSI]"WinNT://$env:COMPUTERNAME"; "MinPasswordLength=$($c.MinPasswordLength.Value) MaxBadPasswordsAllowed=$($c.MaxBadPasswordsAllowed.Value) AutoUnlockInterval=$($c.AutoUnlockInterval.Value)"' }
+          Show 'auditpol /backup: the five rows again, with the setting as a number' {
+            $f = Join-Path $env:TEMP 'tigris-auditpol.csv'
+            & auditpol.exe /backup /file:$f | Out-Null
+            Get-Content -Path $f | Select-Object -First 2
+            Get-Content -Path $f | Where-Object { $_ -match '0CCE9215|0CCE9217|0CCE9235|0CCE922F|0CCE922B' } | ForEach-Object { "[$_]" }
+            Remove-Item -Path $f -Force }
           Show 'Security log' { Get-WinEvent -ListLog Security | Select-Object LogName, MaximumSizeInBytes, IsEnabled | Format-List }
           Show 'firewall, the active store' { Get-NetFirewallProfile -PolicyStore ActiveStore | Format-Table Name, Enabled, DefaultInboundAction -AutoSize }
           Show 'firewall, the local store' { Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction -AutoSize }

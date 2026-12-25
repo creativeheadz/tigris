@@ -124,12 +124,18 @@ has '"id":"win031e"' "$wjson" && { bad "a check threw on the weak fixture:"; gre
 has '"type":"run".*"identity":"nightly"' "$wjson" && ok "the run record carries the identity" || bad "no identity in the run record"
 
 run weak2 weak2
-[ "$rc" -eq 4 ] && ok "second weak fixture exits 4 (FAIL)" || { bad "second weak fixture exit $rc (expected 4)"; cat "$W/weak2.out"; }
+[ "$rc" -eq 3 ] && ok "second weak fixture exits 3 (WARN is its worst)" || { bad "second weak fixture exit $rc (expected 3)"; cat "$W/weak2.out"; }
 w2json=`jsonl weak2`
 schema weak2
 has '"id":"win005w"' "$w2json" && has '"id":"win009i"' "$w2json" && has '"id":"win011w"' "$w2json" &&
-  has '"id":"win033i"' "$w2json" && has '"id":"win039f".*Basic authentication' "$w2json" && has '"id":"win040w"' "$w2json" &&
-  ok "second weak fixture: Defender stopped, BitLocker off without a battery, silent UAC, ASR audit-only, WinRM Basic over HTTP" || bad "second weak findings missing"
+  has '"id":"win033i"' "$w2json" && has '"id":"win040w"' "$w2json" &&
+  ok "second weak fixture: Defender stopped, BitLocker off without a battery, silent UAC, ASR audit-only, WinRM on HTTP alone" || bad "second weak findings missing"
+# Basic authentication is on there and unencrypted traffic is refused:
+# WinRM then takes Basic over HTTPS alone, and that is no finding
+has '"id":"win039f"' "$w2json" && { bad "Basic authentication with unencrypted traffic refused was reported:"; grep '"id":"win039f"' "$w2json" | cut -c1-300; } ||
+  ok "Basic authentication where WinRM refuses unencrypted traffic: not win039f"
+has '"id":"win039f".*AllowUnencrypted=true.*Basic authentication is on as well' "$wjson" &&
+  ok "unencrypted traffic allowed, and Basic on: win039f says both" || { bad "win039f with Basic"; grep '"id":"win039f"' "$wjson" | cut -c1-400; }
 has '"id":"win031e"' "$w2json" && { bad "a check threw on the second weak fixture:"; grep '"id":"win031e"' "$w2json" | cut -c1-300; } ||
   ok "no check throws on the second weak fixture"
 
@@ -162,6 +168,24 @@ LC_ALL=C grep -q '[^ -~]' "$w3json" && bad "the JSON report is not plain ASCII" 
 has 'j\\u00c3\\u00bcrgen, \\u00e4\\u00b8\\u00ad\\u00e6\\u0096\\u0087, zo\\u00c3\\u00ab' "$w3json" &&
   ok "names outside ASCII are written as their UTF-8 bytes, an escape each, as the contract says" || { bad "the escaped names"; grep 'win014w' "$w3json" | cut -c1-300; }
 [ -z "`tr -d '\r' < "$w3json" | cmp - "$w3json" 2>&1`" ] && ok "the JSON Lines end in LF" || bad "a CR in the JSON Lines"
+
+# What a real host printed (GitHub's Windows Server 2025 runner, 25
+# December 2026), read by the same code that reads a live host. "net
+# accounts" says the lockout threshold is 10, and was read as Never;
+# auditpol's rows end in a comma after the setting, and "No Auditing" was
+# looked for at the end of the line, so no host could raise win027w.
+run runner runner
+[ "$rc" -eq 3 ] && ok "the runner's own output exits 3 (WARN)" || { bad "runner fixture exit $rc (expected 3)"; cat "$W/runner.out"; }
+rjson=`jsonl runner`
+schema runner
+has '"id":"win015w".*minimum length: 0' "$rjson" && [ "`grep -c '"id":"win015w"' "$rjson"`" = 1 ] &&
+  ok "net accounts as a host prints it: the short minimum is reported, a lockout threshold of 10 is not called Never" ||
+  { bad "net accounts"; grep '"id":"win015w"' "$rjson" | cut -c1-300; }
+has '"id":"win027w".*set to No Auditing: User Account Management, Process Creation\."' "$rjson" &&
+  ok "auditpol's rows as a host prints them: the two of the five that are off, by GUID, and no other subcategory" ||
+  { bad "auditpol rows"; grep '"id":"win027w"' "$rjson" | cut -c1-300; }
+[ "`grep -c '"type":"finding"' "$rjson"`" = 2 ] && ok "and nothing else: WinRM with both listeners and Basic over HTTPS is in order" ||
+  { bad "the runner fixture's other findings"; grep '"type":"finding"' "$rjson" | cut -c1-200; }
 
 # between them the fixtures raise every Windows id there is
 ls "$TIGER/meta" | grep '^win[0-9]' | sort > "$W/ids"

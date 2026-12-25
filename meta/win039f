@@ -2,8 +2,15 @@ Id: win039f
 Severity: FAIL
 Category: services
 Check: check_winrm_tls.ps1
-Fix: Disable AllowUnencrypted and HTTP Basic authentication on WinRM ('winrm set winrm/config/service @{AllowUnencrypted="false"}').
+Fix: Disable unencrypted WinRM traffic: winrm set winrm/config/service @{AllowUnencrypted="false"}; give it an HTTPS listener.
 References: Microsoft WinRM installation and configuration
 Controls: CIS 3.10, 4.1, 4.8; NIST CM-7, SC-8, SC-13; ISO 8.9, 8.24; CE Secure configuration
 
-The WinRM service allows unencrypted traffic or Basic authentication over HTTP without HTTPS, exposing remote management credentials and commands in cleartext on the network.
+The WinRM service accepts traffic that is not encrypted
+(AllowUnencrypted=true): remote management commands, and what
+authenticates them, cross the network readable. With Basic
+authentication on as well, the password itself does.
+
+Basic authentication alone is not reported. WinRM refuses Basic on a
+channel that is not encrypted unless AllowUnencrypted says otherwise,
+so with AllowUnencrypted=false it is only ever used over HTTPS.

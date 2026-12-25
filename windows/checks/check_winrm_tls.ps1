@@ -1,7 +1,7 @@
 # check_winrm_tls.ps1 - WinRM service security and Schannel legacy TLS/SSL protocols
 #
 # Checks:
-#   win039f - WinRM allows unencrypted traffic or Basic auth over HTTP
+#   win039f - WinRM allows unencrypted traffic (worse with Basic authentication on)
 #   win040w - WinRM HTTP listener (5985) active without HTTPS (5986)
 #   win041w - Legacy SSL 3.0, TLS 1.0 or TLS 1.1 explicitly enabled in Schannel
 #
@@ -59,11 +59,14 @@ if ($null -ne $Script:Fixture) {
 if ($null -eq $wt) { return }
 
 if ($wt.winrm_running) {
+    # Basic authentication by itself is not the finding: WinRM refuses it
+    # on a channel that is not encrypted unless AllowUnencrypted says
+    # otherwise. Where it does, Basic makes it worse: the password itself
+    # crosses in the clear.
     if ($wt.winrm_allow_unencrypted) {
-        message FAIL win039f "Disable unencrypted WinRM traffic ('winrm set winrm/config/service @{AllowUnencrypted=`"false`"}')." "WinRM service allows unencrypted traffic (AllowUnencrypted=true): management commands and credentials cross the network in clear."
-    }
-    if ($wt.winrm_basic_auth -and $wt.winrm_http_listener -and (-not $wt.winrm_https_listener)) {
-        message FAIL win039f "Disable Basic authentication on WinRM ('winrm set winrm/config/service/auth @{Basic=`"false`"}') or require an HTTPS listener." "WinRM allows Basic authentication over an HTTP listener without HTTPS."
+        $basic = ''
+        if ($wt.winrm_basic_auth) { $basic = ' Basic authentication is on as well, so passwords cross it as they are typed.' }
+        message FAIL win039f "Disable unencrypted WinRM traffic ('winrm set winrm/config/service @{AllowUnencrypted=`"false`"}')." "WinRM service allows unencrypted traffic (AllowUnencrypted=true): management commands and credentials cross the network in clear.$basic"
     }
     if ($wt.winrm_http_listener -and (-not $wt.winrm_https_listener)) {
         message WARN win040w "Configure a WinRM HTTPS listener (TCP 5986) with a server certificate and remove the HTTP listener if not required." "WinRM has an active HTTP listener (TCP 5985) and no HTTPS listener."

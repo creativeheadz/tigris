@@ -6,4 +6,4 @@ Fix: Set minimum password length to at least 12 and configure an account lockout
 References: net accounts; Windows Security Policy
 Controls: CIS 5.1, 5.2, 5.4; NIST AC-2, AC-6, AC-7, IA-5(1); ISO 5.16, 5.17, 8.2; CE User access control
 
-Local account policy either permits passwords shorter than 8 characters or disables account lockout (LockoutThreshold=0), leaving local accounts exposed to online password guessing.
+Local account policy either permits passwords shorter than 8 characters or disables account lockout (a lockout threshold of Never), leaving local accounts exposed to online password guessing. The policy is read from "net accounts", which prints it in English only: on a Windows in another language nothing is judged.

@@ -1,0 +1,52 @@
+{
+  "is_admin": true,
+  "host": {
+    "name": "WIN-RUNNER-01",
+    "os": "Windows",
+    "release": "Microsoft Windows Server 2025 Datacenter (10.0.26100)",
+    "arch": "AMD64"
+  },
+  "accounts": {
+    "users": [
+      { "name": "DefaultAccount",     "sid": "S-1-5-21-1-503", "enabled": false, "password_required": false },
+      { "name": "Guest",              "sid": "S-1-5-21-1-501", "enabled": false, "password_required": false },
+      { "name": "runneradmin",        "sid": "S-1-5-21-1-500", "enabled": true,  "password_required": true },
+      { "name": "WDAGUtilityAccount", "sid": "S-1-5-21-1-504", "enabled": false, "password_required": true }
+    ],
+    "administrators": ["WIN-RUNNER-01\\runneradmin"],
+    "net_accounts": [
+      "Force user logoff how long after time expires?:       Never",
+      "Minimum password age (days):                          0",
+      "Maximum password age (days):                          42",
+      "Minimum password length:                              0",
+      "Length of password history maintained:                None",
+      "Lockout threshold:                                    10",
+      "Lockout duration (minutes):                           10",
+      "Lockout observation window (minutes):                 10",
+      "Computer role:                                        SERVER",
+      "The command completed successfully.",
+      ""
+    ]
+  },
+  "audit": {
+    "auditpol_csv": [
+      "Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting",
+      "WIN-RUNNER-01,System,Security State Change,{0CCE9210-69AE-11D9-BED3-505054503030},Success,",
+      "WIN-RUNNER-01,System,Logon,{0CCE9215-69AE-11D9-BED3-505054503030},Success and Failure,",
+      "WIN-RUNNER-01,System,Account Lockout,{0CCE9217-69AE-11D9-BED3-505054503030},Success and Failure,",
+      "WIN-RUNNER-01,System,Other Logon/Logoff Events,{0CCE921C-69AE-11D9-BED3-505054503030},No Auditing,",
+      "WIN-RUNNER-01,System,Process Creation,{0CCE922B-69AE-11D9-BED3-505054503030},No Auditing,",
+      "WIN-RUNNER-01,System,Audit Policy Change,{0CCE922F-69AE-11D9-BED3-505054503030},Success,",
+      "WIN-RUNNER-01,System,User Account Management,{0cce9235-69ae-11d9-bed3-505054503030},No Auditing,"
+    ],
+    "security_log_max_mb": 196
+  },
+  "winrm_tls": {
+    "winrm_running": true,
+    "winrm_allow_unencrypted": false,
+    "winrm_basic_auth": true,
+    "winrm_http_listener": true,
+    "winrm_https_listener": true,
+    "enabled_legacy_tls": []
+  }
+}
