@@ -2,8 +2,20 @@ Id: kube003w
 Severity: WARN
 Category: containers
 Check: check_k8s
-Fix: Run 'chmod 600' (chown root:root) on all Kubernetes/k3s PKI private keys.
-References: CIS Kubernetes Benchmark; kubeadm(1)
+Fix: Run 'chown root:root FILE' and 'chmod 600 FILE'; replace a certificate authority's key that others could read, with every certificate it signed.
+References: PKI certificates and requirements (kubernetes.io); CIS Kubernetes Benchmark 1.1.21
 Controls: CIS 3.3, 4.1, 5.4; NIST AC-3, AC-6, IA-2, SC-12; ISO 8.2, 8.3, 8.9, 8.24; CE Secure configuration, User access control
 
-A Kubernetes or k3s PKI private key (.key) is readable or writable past root. Exposure of cluster CA or component keys allows forging client certificates for cluster-admin access.
+A private key of the cluster's PKI can be read or written by someone
+other than root: by anyone, or by a group that is not root's. With a
+component's key (the API server's, etcd's, the kubelet's client key)
+they can be that component to the rest of the cluster. With a
+certificate authority's key (ca.key, etcd/ca.key, front-proxy-ca.key)
+or the service account key (sa.key) they can issue themselves any
+identity the cluster trusts, a cluster administrator's included.
+
+The keys looked at are the *.key files, and the *.pem files that hold
+a private key, under /etc/kubernetes/pki, /var/lib/kubelet/pki and the
+tls and agent directories of k3s and RKE2. Who can get to a key is
+what is judged: k3s keeps its keys under a server directory only root
+may enter, and a key there is root's whatever its own mode says.

@@ -15,16 +15,40 @@
 #
 #     Please see the file `COPYING' for the complete copyright notice.
 #
-# check_k8s: Kubernetes and k3s node configuration posture:
-#   kube001f - admin/kubelet kubeconfig (admin.conf, kubelet.conf, k3s.yaml) world-readable
-#   kube002f - kubelet config enables anonymous auth or AlwaysAllow authorization
-#   kube003w - Kubernetes/k3s PKI private key readable past root
+# check_k8s: a Kubernetes, k3s or RKE2 node's own files: who can read the
+#                 cluster's credentials and keys, and whether the kubelet
+#                 answers callers it does not know.
+#
+#   kube001f - a kubeconfig, or the file holding the cluster's join
+#              token, can be read by anyone
+#   kube002f - the kubelet accepts anonymous requests, or authorizes
+#              every request (AlwaysAllow)
+#   kube003w - a private key of the cluster's PKI can be read or written
+#              by someone other than root
+#
+# 12/08/2026 atrimbitas - Initial version.
+# 12/24/2026 atrimbitas - The kubelet's configuration is read by key
+#                 path. The first version remembered having seen
+#                 "anonymous:" until the next top-level key, so the
+#                 "enabled: true" of the webhook block that follows it in
+#                 every kubeadm node's config.yaml was taken for
+#                 anonymous authentication: a FAIL on every stock node.
+#                 JSON configurations (EKS) are read too, the flags in
+#                 kubeadm-flags.env and the kubelet's drop-ins override
+#                 the file as they do for the kubelet, and k3s's and
+#                 RKE2's kubelet-arg is looked at. Who can get to a file
+#                 is judged, not its mode alone (a key under k3s's 0700
+#                 server directory is root's whatever its mode). The join
+#                 token in k3s's config.yaml, RKE2's files, the kubelet's
+#                 own client key.
 #
 # References:
-#   CIS Kubernetes Benchmark; kubelet(1); k3s(1)
+#   kubelet(8), kubelet's configuration (kubelet.config.k8s.io/v1beta1),
+#   kubeadm's file layout, k3s and RKE2 documentation
 #
 # Tigris: offline
-#   reads kubeconfigs, kubelet config and PKI key permissions inside the root.
+#   the root's /etc/kubernetes, /etc/rancher, /var/lib/kubelet and
+#   /var/lib/rancher.
 #
 #-----------------------------------------------------------------------------
 TigrisInstallDir='.'
@@ -43,78 +67,230 @@ done
 . $BASEDIR/initdefs
 
 [ "$Tigris_TESTMODE" = 'Y' ] && {
-  haveallcmds AWK GREP LS || exit 1
+  haveallcmds AWK GREP LS SED || exit 1
   haveallfiles BASEDIR WORKDIR || exit 1
   echo "--CONFIG-- [init003c] $0: Configuration ok..."
   exit 0
 }
 
-haveallcmds AWK GREP LS || exit 1
+haveallcmds AWK GREP LS SED || exit 1
 
 found=
-for p in /etc/kubernetes /etc/rancher/k3s /var/lib/kubelet/config.yaml
+for p in /etc/kubernetes /etc/rancher/k3s /etc/rancher/rke2 /var/lib/kubelet /var/lib/rancher/k3s /var/lib/rancher/rke2
 do
   h=`rootfile "$p"`
-  [ -e "$h" ] && { found=1; break; }
+  [ -n "$h" ] && [ -e "$h" ] && { found=1; break; }
 done
 [ -n "$found" ] || exit 0
 
 echo
-echo "# Checking Kubernetes / k3s node configuration..."
+echo "# Checking the Kubernetes node's credentials, keys and kubelet..."
 
+# who PATH: who beside root can read and who can write PATH (an
+# audited-system path): "read WHO" and "write WHO", each only when
+# someone can; WHO is "anyone" or "group NAME", root's own group being
+# nobody. Nothing when a directory above keeps everyone out, or the
+# path is not there. Fields are counted from the end of getpermit's line.
+who()
+{
+  shielded "$1" && return 0
+  getpermit "$1" 2>/dev/null | $AWK '
+    { grp = $(NF - 12); gr = $(NF - 8); gw = $(NF - 7); o_r = $(NF - 5); o_w = $(NF - 4)
+      ours = (grp == "root" || grp == "0")
+      if (o_r == 1) print "read anyone"; else if (gr == 1 && !ours) print "read group " grp
+      if (o_w == 1) print "write anyone"; else if (gw == 1 && !ours) print "write group " grp
+      exit }'
+}
+mode()
+{
+  lsline "$1" 2>/dev/null | $AWK '{ print $1; exit }'
+}
+# isfile PATH: an audited-system path that is a file
+isfile()
+{
+  __ih=`rootfile "$1"`
+  [ -n "$__ih" ] && [ -f "$__ih" ]
+}
+
+#
+# kube001f: credentials anyone can read. A kubeconfig a group may read is
+# the administrator's own arrangement (k3s's write-kubeconfig-group) and
+# is not judged: who is in the group is not known here.
+#
+open_creds()
+{
+  isfile "$1" || return 0
+  __ow=`who "$1"`
+  case "$__ow" in
+    *"read anyone"*)
+      __om=`mode "$1"`
+      message FAIL kube001f "$3" "\`$1' $2 and anyone with an account here can read it ($__om): they can act on the cluster with what it holds." ;;
+  esac
+}
 for kc in /etc/kubernetes/admin.conf /etc/kubernetes/super-admin.conf \
-          /etc/kubernetes/kubelet.conf /etc/kubernetes/controller-manager.conf \
-          /etc/kubernetes/scheduler.conf /etc/rancher/k3s/k3s.yaml
+          /etc/kubernetes/controller-manager.conf /etc/kubernetes/scheduler.conf \
+          /etc/kubernetes/kubelet.conf
 do
-  h=`rootfile "$kc"`
-  [ -f "$h" ] || continue
-  mode=`$LS -ln "$h" 2>/dev/null | $AWK '{ print $1 }'`
-  case "$mode" in
-    ???????r*|????????w*)
-      message FAIL kube001f "Run 'chmod 600 $kc' (chown root:root) so only root can read cluster credentials." "\`$kc' is world-accessible ($mode): any local user can read Kubernetes cluster credentials." ;;
-  esac
+  open_creds "$kc" "holds credentials for the cluster" "Run 'chown root:root $kc' and 'chmod 600 $kc', and renew the credentials if other people have accounts here."
+done
+for kc in /etc/rancher/k3s/k3s.yaml /etc/rancher/rke2/rke2.yaml
+do
+  open_creds "$kc" "holds a cluster administrator's credentials" "Take write-kubeconfig-mode out of the server's configuration (it puts the mode back at every start), run 'chmod 600 $kc', and give people a kubeconfig of their own."
+done
+# the token that lets a machine join the cluster, where the configuration
+# carries it
+for d in /etc/rancher/k3s /etc/rancher/rke2
+do
+  { printf '%s\n' "$d/config.yaml"; rootls "$d/config.yaml.d" 2>/dev/null | $GREP '\.yaml$'; } | while IFS= read -r cf
+  do
+    isfile "$cf" || continue
+    cfh=`rootfile "$cf"`
+    $GREP -q '^[[:space:]]*"\{0,1\}\(agent-\)\{0,1\}token"\{0,1\}[[:space:]]*:[[:space:]]*[^[:space:]]' "$cfh" 2>/dev/null || continue
+    open_creds "$cf" "holds the token that joins a machine to the cluster" "Run 'chown root:root $cf' and 'chmod 600 $cf', and rotate the token if other people have accounts here."
+  done
 done
 
-for kcfg in /var/lib/kubelet/config.yaml /etc/kubernetes/kubelet-config.yaml
+#
+# kube002f: the kubelet's authentication and authorization, from its
+# configuration and from the flags that override it.
+#
+# yamlpaths FILE: "key.path=value" for each value of a block-style YAML
+# file, or of JSON written one key a line (an entry of a list as
+# "key.path[]=value"). Enough for a kubelet's configuration; a file
+# written all on one line says nothing here, and nothing is concluded.
+yamlpaths()
+{
+  $AWK '
+    # blanks and quotes off both ends, and a trailing comma (JSON)
+    function strip(s) { gsub(lead, "", s); gsub(trail, "", s); return s }
+    BEGIN { q = sprintf("%c", 39); lead = "^[ \t\"" q "]+"; trail = "[ \t\"" q ",]+$" }
+    {
+      line = $0; sub(/\r$/, "", line)
+      if (line ~ /^[ \t]*#/ || line ~ /^[ \t]*$/ || line ~ /^---/) next
+      sub(/[ \t]+#.*$/, "", line)
+      ind = match(line, /[^ \t]/) - 1
+      body = substr(line, ind + 1)
+      b1 = substr(body, 1, 1)
+      if ((b1 == "{" || b1 == "}" || b1 == "[" || b1 == "]") && length(body) <= 2) next
+      if (body ~ /^-[ \t]/ || body == "-") {
+        while (depth > 0 && indent[depth] > ind) depth--
+        if (depth == 0) next
+        path = name[1]; for (i = 2; i <= depth; i++) path = path "." name[i]
+        print path "[]=" strip(substr(body, 2))
+        next
+      }
+      c = index(body, ":")
+      if (c == 0) next
+      key = strip(substr(body, 1, c - 1)); val = strip(substr(body, c + 1))
+      while (depth > 0 && indent[depth] >= ind) depth--
+      depth++; indent[depth] = ind; name[depth] = key
+      if (val == "" || val == "{" || val == "[") next
+      path = name[1]; for (i = 2; i <= depth; i++) path = path "." name[i]
+      print path "=" val
+    }' "$1" 2>/dev/null
+}
+
+# What the flags say, the last one given winning as on a command line:
+# "anon" with true or false, "mode" with the authorization mode, each
+# with the file it stands in. The files are read a line at a time: a
+# name from the audited system is never left to the shell to split or
+# to match against this host's files.
+kubelet_flags()
+{
+  { printf '%s\n' /var/lib/kubelet/kubeadm-flags.env /etc/default/kubelet /etc/sysconfig/kubelet
+    rootls /etc/systemd/system/kubelet.service.d 2>/dev/null | $GREP '\.conf$'
+    rootls /usr/lib/systemd/system/kubelet.service.d 2>/dev/null | $GREP '\.conf$'; } |
+  while IFS= read -r __ff
+  do
+    isfile "$__ff" || continue
+    __fh=`rootfile "$__ff"`
+    __v=`$GREP -v '^[[:space:]]*#' "$__fh" 2>/dev/null | $SED -n 's/.*--anonymous-auth=\([A-Za-z]*\).*/\1/p' | $SED -n '$p' | tr 'A-Z' 'a-z'`
+    case "$__v" in true|false) printf 'anon\t%s\t%s\n' "$__v" "$__ff" ;; esac
+    __v=`$GREP -v '^[[:space:]]*#' "$__fh" 2>/dev/null | $SED -n 's/.*--authorization-mode=\([A-Za-z]*\).*/\1/p' | $SED -n '$p'`
+    [ -n "$__v" ] && printf 'mode\t%s\t%s\n' "$__v" "$__ff"
+  done
+}
+flags=`kubelet_flags`
+flag_anon=`printf '%s\n' "$flags" | $AWK -F'\t' '$1 == "anon" { v = $2 } END { print v }'`
+flag_anon_in=`printf '%s\n' "$flags" | $AWK -F'\t' '$1 == "anon" { v = $3 } END { print v }'`
+flag_mode=`printf '%s\n' "$flags" | $AWK -F'\t' '$1 == "mode" { v = $2 } END { print v }'`
+flag_mode_in=`printf '%s\n' "$flags" | $AWK -F'\t' '$1 == "mode" { v = $3 } END { print v }'`
+
+anon_fix="Set authentication.anonymous.enabled to false in the kubelet's configuration (or --anonymous-auth=false) and restart the kubelet."
+mode_fix="Set authorization.mode to Webhook in the kubelet's configuration (or --authorization-mode=Webhook), so that the API server decides, and restart the kubelet."
+said_anon= said_mode=
+for kcfg in /var/lib/kubelet/config.yaml /etc/kubernetes/kubelet-config.yaml \
+            /etc/kubernetes/kubelet/kubelet-config.json /etc/kubernetes/kubelet/config.json
 do
-  h=`rootfile "$kcfg"`
-  [ -f "$h" ] || continue
-  bad=`$AWK '
-    /^[ \t]*#/ { next }
-    { sub(/#.*$/, "") }
-    /^[ \t]*anonymous[ \t]*:/ { in_anon = 1; next }
-    /^[ \t]*authorization[ \t]*:/ { in_auth = 1; in_anon = 0; next }
-    /^[^ \t]/ { in_anon = 0; in_auth = 0 }
-    in_anon && /^[ \t]+enabled[ \t]*:[ \t]*true([ \t]*)$/ { anon = 1; in_anon = 0 }
-    in_auth && /^[ \t]+mode[ \t]*:[ \t]*AlwaysAllow([ \t]*)$/ { aa = 1; in_auth = 0 }
-    END {
-      out = ""
-      if (anon) out = out " anon"
-      if (aa) out = out " alwaysallow"
-      if (out != "") print out
-    }
-  ' "$h" 2>/dev/null`
-  case " $bad " in
-    *" anon "*)
-      message FAIL kube002f "Set authentication.anonymous.enabled: false in $kcfg and restart kubelet." "Kubelet enables anonymous authentication in \`$kcfg': unauthenticated callers can reach the kubelet API." ;;
+  isfile "$kcfg" || continue
+  kh=`rootfile "$kcfg"`
+  facts=`yamlpaths "$kh"`
+  cfg_anon=`printf '%s\n' "$facts" | $SED -n 's/^authentication\.anonymous\.enabled=//p' | $SED -n '$p' | tr 'A-Z' 'a-z'`
+  cfg_mode=`printf '%s\n' "$facts" | $SED -n 's/^authorization\.mode=//p' | $SED -n '$p'`
+  # a flag, where one says, is what the kubelet goes by
+  case "${flag_anon:-$cfg_anon}" in
+    true|yes|on)
+      if [ -n "$flag_anon" ]; then src="--anonymous-auth=true in \`$flag_anon_in'"; else src="authentication.anonymous.enabled is true in \`$kcfg'"; fi
+      [ -z "$said_anon" ] && message FAIL kube002f "$anon_fix" "The kubelet answers requests nobody has authenticated: $src. Whoever reaches its port can ask it to run commands in this node's pods."
+      said_anon=Y ;;
   esac
-  case " $bad " in
-    *" alwaysallow "*)
-      message FAIL kube002f "Set authorization.mode: Webhook in $kcfg and restart kubelet." "Kubelet uses authorization.mode: AlwaysAllow in \`$kcfg': every request to the kubelet API is authorized." ;;
+  case "`echo "${flag_mode:-$cfg_mode}" | tr 'A-Z' 'a-z'`" in
+    alwaysallow)
+      if [ -n "$flag_mode" ]; then src="--authorization-mode=AlwaysAllow in \`$flag_mode_in'"; else src="authorization.mode is AlwaysAllow in \`$kcfg'"; fi
+      [ -z "$said_mode" ] && message FAIL kube002f "$mode_fix" "The kubelet allows every request it is sent: $src. Authentication alone then decides, and any client certificate of the cluster will do."
+      said_mode=Y ;;
   esac
 done
+# flags with no configuration file beside them
+[ -z "$said_anon" ] && [ "$flag_anon" = true ] &&
+  message FAIL kube002f "$anon_fix" "The kubelet answers requests nobody has authenticated: --anonymous-auth=true in \`$flag_anon_in'. Whoever reaches its port can ask it to run commands in this node's pods."
+[ -z "$said_mode" ] && [ "`echo "$flag_mode" | tr 'A-Z' 'a-z'`" = alwaysallow ] &&
+  message FAIL kube002f "$mode_fix" "The kubelet allows every request it is sent: --authorization-mode=AlwaysAllow in \`$flag_mode_in'. Authentication alone then decides, and any client certificate of the cluster will do."
 
-for pkidir in /etc/kubernetes/pki /etc/kubernetes/pki/etcd /var/lib/rancher/k3s/server/tls
+# k3s and RKE2 pass the kubelet its flags as kubelet-arg entries
+for d in /etc/rancher/k3s /etc/rancher/rke2
 do
-  rootls "$pkidir" 2>/dev/null | $GREP '\.key$' | while IFS= read -r sysf
+  { printf '%s\n' "$d/config.yaml"; rootls "$d/config.yaml.d" 2>/dev/null | $GREP '\.yaml$'; } | while IFS= read -r cf
+  do
+    isfile "$cf" || continue
+    cfh=`rootfile "$cf"`
+    args=`yamlpaths "$cfh" | $SED -n 's/^kubelet-arg\(\[\]\)\{0,1\}=//p' | tr 'A-Z' 'a-z'`
+    case "$args" in
+      *anonymous-auth=true*)
+        message FAIL kube002f "Take anonymous-auth=true out of kubelet-arg in $cf and restart the service: the kubelet k3s and RKE2 start refuses anonymous requests by itself." "The kubelet answers requests nobody has authenticated: kubelet-arg sets anonymous-auth=true in \`$cf'. Whoever reaches its port can ask it to run commands in this node's pods." ;;
+    esac
+    case "$args" in
+      *authorization-mode=alwaysallow*)
+        message FAIL kube002f "Take authorization-mode=AlwaysAllow out of kubelet-arg in $cf and restart the service." "The kubelet allows every request it is sent: kubelet-arg sets authorization-mode=AlwaysAllow in \`$cf'. Authentication alone then decides, and any client certificate of the cluster will do." ;;
+    esac
+  done
+done
+
+#
+# kube003w: the private keys of the cluster's certificate authority and
+# components, and the kubelet's own. A *.key is one by its name; a *.pem
+# when it holds one.
+#
+for pkidir in /etc/kubernetes/pki /etc/kubernetes/pki/etcd /var/lib/kubelet/pki \
+              /var/lib/rancher/k3s/server/tls /var/lib/rancher/k3s/server/tls/etcd /var/lib/rancher/k3s/agent \
+              /var/lib/rancher/rke2/server/tls /var/lib/rancher/rke2/server/tls/etcd /var/lib/rancher/rke2/agent
+do
+  rootls "$pkidir" 2>/dev/null | $GREP -e '\.key$' -e '\.pem$' | while IFS= read -r sysf
   do
     h=`rootfile "$sysf"`
-    [ -f "$h" ] || continue
-    mode=`$LS -ln "$h" 2>/dev/null | $AWK '{ print $1 }'`
-    case "$mode" in
-      ????r*|???????r*|?????w*|????????w*)
-        message WARN kube003w "Run 'chmod 600 $sysf' (chown root:root) to protect the cluster private key." "Kubernetes PKI private key \`$sysf' has loose permissions ($mode): local users can read or alter it." ;;
+    [ -n "$h" ] && [ -f "$h" ] || continue
+    case "$sysf" in
+      *.pem) $GREP -q 'PRIVATE KEY-----' "$h" 2>/dev/null || continue ;;
     esac
+    w=`who "$sysf"`
+    [ -n "$w" ] || continue
+    r=`printf '%s\n' "$w" | $SED -n 's/^read //p'`
+    wr=`printf '%s\n' "$w" | $SED -n 's/^write //p'`
+    how=
+    [ -n "$r" ] && how="$r can read it"
+    [ -n "$wr" ] && how="${how:+$how and }$wr can write it"
+    m=`mode "$sysf"`
+    message WARN kube003w "Run 'chown root:root $sysf' and 'chmod 600 $sysf'; a certificate authority's key that others could read has to be replaced, with every certificate it signed." "\`$sysf' is a private key of the cluster and $how ($m): with a component's key they are that component, with the authority's they can make themselves anyone."
   done
 done
 

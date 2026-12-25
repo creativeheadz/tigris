@@ -2,8 +2,23 @@ Id: kube001f
 Severity: FAIL
 Category: containers
 Check: check_k8s
-Fix: Run 'chmod 600' (chown root:root) on the kubeconfig file.
-References: CIS Kubernetes Benchmark; k3s(1)
+Fix: Run 'chown root:root FILE' and 'chmod 600 FILE'; for k3s.yaml take write-kubeconfig-mode out of the server's configuration first. Renew what the file held if others have accounts here.
+References: kubeadm's file layout (kubernetes.io); k3s server configuration (docs.k3s.io)
 Controls: CIS 3.3, 4.1, 5.4; NIST AC-3, AC-6, IA-2, SC-12; ISO 8.2, 8.3, 8.9, 8.24; CE Secure configuration, User access control
 
-A Kubernetes or k3s kubeconfig file (such as admin.conf, kubelet.conf or k3s.yaml) is readable or writable by everyone. Any local user can read cluster credentials and take over the cluster.
+A file that holds credentials for the cluster can be read by anyone
+with an account on the node: a kubeconfig (kubeadm's admin.conf,
+super-admin.conf, controller-manager.conf, scheduler.conf and
+kubelet.conf; k3s's k3s.yaml; RKE2's rke2.yaml), or the config.yaml
+that carries the token a machine joins the cluster with. admin.conf
+and k3s.yaml are a cluster administrator: whoever reads them owns
+every workload and every secret in the cluster.
+
+The usual cause on k3s is write-kubeconfig-mode 644, set so that
+kubectl works without sudo. k3s puts that mode back at every start, so
+the setting has to go before a chmod holds. Give people a kubeconfig of
+their own, with the rights they need, in their own home.
+
+A kubeconfig that a group may read is not reported: that is an
+arrangement the administrator made (k3s has write-kubeconfig-group for
+it), and who is in the group is not something a file's mode says.

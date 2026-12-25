@@ -2,8 +2,24 @@ Id: kube002f
 Severity: FAIL
 Category: containers
 Check: check_k8s
-Fix: Set authentication.anonymous.enabled: false and authorization.mode: Webhook in kubelet config.
-References: CIS Kubernetes Benchmark; kubelet(1)
+Fix: Set authentication.anonymous.enabled to false and authorization.mode to Webhook in the kubelet's configuration (or take the flags that say otherwise away), and restart the kubelet.
+References: kubelet(8); Kubelet authentication/authorization (kubernetes.io); CIS Kubernetes Benchmark 4.2.1, 4.2.2
 Controls: CIS 3.3, 4.1, 5.4; NIST AC-3, AC-6, IA-2, SC-12; ISO 8.2, 8.3, 8.9, 8.24; CE Secure configuration, User access control
 
-The kubelet configuration enables anonymous authentication or AlwaysAllow authorization. Unauthenticated callers who reach the kubelet API port can execute commands inside pods on this node.
+The kubelet on this node accepts requests from callers it has not
+authenticated (anonymous authentication is on), or allows every request
+it is sent (its authorization mode is AlwaysAllow). The kubelet's API,
+on port 10250, runs commands in the node's pods and reads their logs:
+with either setting, whoever can reach the port can do that, and what
+a pod can read, they can read.
+
+The setting is read where the kubelet reads it: the configuration file
+(authentication.anonymous.enabled, authorization.mode), in YAML or in
+JSON, and the flags that override it (--anonymous-auth,
+--authorization-mode in kubeadm-flags.env, /etc/default/kubelet,
+/etc/sysconfig/kubelet and the kubelet's systemd drop-ins); for k3s and
+RKE2 the kubelet-arg entries of their configuration. A flag wins over
+the file, as it does for the kubelet, and the finding names the file
+and the setting it took its answer from. A setting nothing names is
+not guessed at: a kubelet started from a configuration file refuses
+anonymous requests and asks the API server by default.
