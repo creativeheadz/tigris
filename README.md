@@ -397,7 +397,10 @@ categories, compliance controls, acceptance file, score and exit
 status, so `tigris-diff` and `tigris-export` read a Windows report as
 they read any other. The engine, its reports and every finding id are
 tested under PowerShell on each push, from fixtures. The parts that read
-a live Windows host have not yet had a field pass on real machines:
+a live host had their first field pass on a real Windows Server 2025,
+under Windows PowerShell 5.1 and PowerShell 7, each finding held
+against what the host says for itself; Windows 11, Server 2022 and
+domain members are still to come.
 [windows/README.md](windows/README.md) says what is tested, what is
 not, and the limits known so far.
 
@@ -462,8 +465,8 @@ audit to macOS and FreeBSD, from fixture roots on any machine; 3.7.0
 finished the offline audit, so an image reads as fully as a running
 system, and brought the packages; 3.6.0 the compliance mapping, the
 transparent summary and five server-side checks; 3.5.0 the offline
-audit. Next for Windows is a field pass on real hosts. Every change
-is measured for wall time, CPU and memory.
+audit. Next for Windows is the field pass on more kinds of host. Every
+change is measured for wall time, CPU and memory.
 
 ## Lineage
 

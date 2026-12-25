@@ -171,7 +171,8 @@ and 25 December 2026: what it found, and what was done about it):
   read from the active store (Group Policy included), the JSON Lines
   are plain ASCII with LF as the contract says, and every script is
   ASCII. Fixtures raise all 43 ids, the acceptance file's cases, a
-  check that throws, a run without Administrator.
+  check that throws, a run without Administrator. A first field pass
+  on a real Windows followed (see Windows, below).
 - [x] **`check_k8s` no longer fails every kubeadm node.** It read the
   webhook block's `enabled: true` as anonymous authentication
   (kube002f, a FAIL, on a stock node). The kubelet's configuration is
@@ -1040,16 +1041,26 @@ schema, the compliance mapping and the explanations.
   is tested is the engine and each check's judging half, from
   fixtures; `windows/README.md` says so, and lists the limits known in
   the halves that read the host.
-- [ ] Real-host Windows 11 / Server 2022 field pass: the halves that
-  read the host (Defender, the registry, WSMan, `net accounts`,
-  `auditpol`) have never run on Windows. Known before it starts:
-  `net accounts` and `auditpol` are read in English only; a
-  third-party antivirus is recognised by its Security Center
-  registration alone; Remote Desktop's policy keys are not read.
-  `.github/workflows/windows-field.yml` is a first pass at no cost:
-  started by hand, it runs the fixtures and a live audit on GitHub's
-  Windows runner under Windows PowerShell 5.1 and PowerShell 7, and
-  fails on any check that throws. Written, and not yet run.
+- [x] **First field pass (25 December 2026):** the engine on a real
+  Windows for the first time, GitHub's Windows Server 2025 runner,
+  under Windows PowerShell 5.1 and PowerShell 7
+  (`.github/workflows/windows-field.yml`, started by hand): fixtures,
+  a live audit under each, and every source a check reads printed as
+  the host gives it. Both PowerShells: the same fifteen findings, no
+  check throwing. Held against the host's own answers, two readings
+  were wrong and are mended: a lockout threshold of 10 reported as
+  "Never" (a second `-match` had replaced `$Matches`), and win027w
+  unable to fire at all (the words looked for at the end of rows that
+  end in a comma). Both are read by number now, in any language:
+  `secedit /export` for the password policy, `auditpol /backup` for
+  the audit policy. win039f no longer blames Basic authentication
+  where WinRM refuses unencrypted traffic.
+- [ ] The field pass on more kinds of host: Windows 11, Windows Server
+  2022, a domain member, a Windows that is not in English. Known
+  before it starts: a third-party antivirus is recognised by its
+  Security Center registration alone; Remote Desktop's policy keys are
+  not read; without Administrator the password policy is read from
+  `net accounts`, in English.
 
 ## Engineering, ongoing
 

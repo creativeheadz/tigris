@@ -90,28 +90,34 @@ them under PowerShell 7 in a container on every push (CI's windows
 job): every script parses, every `win` id is raised by a fixture, the
 clean fixture raises nothing, each report validates against the schema.
 
-The halves that read the host run on Windows alone, and no CI job here
-has one. They were written from the documentation of each interface and
-read through line by line; they have not had a field pass on a real
-Windows 11 or Windows Server (ROADMAP.md keeps that item open). Known
-limits, until then:
+The halves that read the host run on Windows alone. They had their
+first field pass on 25 December 2026, on GitHub's Windows Server 2025
+runner, under Windows PowerShell 5.1 and PowerShell 7
+(`.github/workflows/windows-field.yml`, started by hand): the fixtures
+first, then a live audit under each, then every source a check reads
+printed as the host gives it, so that each finding, and each silence,
+can be held against the host's own answer. Both PowerShells gave the
+same fifteen findings and no check threw. Two readings were wrong and
+are mended: a lockout threshold of 10 was reported as "Never", and the
+audit check looked for its words where `auditpol` puts a comma, so it
+could not report at all. Both are now read by number (`secedit
+/export`, `auditpol /backup`), in any language, and what that host
+printed is a fixture.
 
-- `check_accounts.ps1` reads the password policy from `net accounts`
-  and `check_audit.ps1` reads `auditpol`'s output, both in English: on
-  a Windows in another language they find nothing to judge, and say
-  nothing.
+One host is not the field. Still to come, and known limits until then:
+
+- Windows 11, Windows Server 2022 and a domain member have not been
+  audited; the pass so far is one workgroup server.
+- Without Administrator the password policy is read from `net
+  accounts`, in English: on a Windows in another language, run as an
+  administrator, or nothing is judged there.
 - A third-party antivirus is recognised by its registration in the
-  Security Center, which Windows Server does not have, and a product
-  that is registered but expired counts as active.
+  Security Center, which a server may not have, and a product that is
+  registered but expired counts as active.
 - Remote Desktop and its Network Level Authentication are read from the
   local settings, not from the policy keys a domain may set over them.
 - Without the BitLocker module (a server without the feature) the
   system volume is not judged.
-
-`.github/workflows/windows-field.yml` is the first step of that pass:
-started by hand on GitHub, it runs the fixtures and then a live audit of
-GitHub's own Windows runner, under Windows PowerShell 5.1 and PowerShell
-7, keeps the reports, and fails when a check throws on the real host.
 
 Findings from a real host that look wrong are worth an issue: they are
 how this list gets shorter.

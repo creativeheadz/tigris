@@ -17,9 +17,15 @@ name: Windows field pass
 #   (win031e) fails the job and is printed: that is a defect in a part
 #   nothing else runs.
 #
-# The reports are kept as an artifact, to read what the checks made of a
-# real host. Written on 25 December 2026 and not yet run: its first run
-# is its own test. Only on GitHub: the Gitea runners have no Windows.
+# - last, every source a check reads, printed as the host gives it:
+#   a finding, or the lack of one, means something only when it can be
+#   held against the host's own answer. This step fails nothing.
+#
+# The reports are kept as an artifact. First run on 25 December 2026, on
+# Windows Server 2025: both PowerShells agreed, nothing threw, and the
+# comparison found two wrong readings (a lockout threshold of 10 read as
+# Never, an audit finding that could not fire), since mended. Only on
+# GitHub: the Gitea runners have no Windows.
 on:
   workflow_dispatch:
 
