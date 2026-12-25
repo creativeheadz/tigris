@@ -9,7 +9,7 @@ too, tracked group by group in `doc/parity-matrix.md`.
 
 *Last updated 25 December 2026.* `[x]` done, `[ ]` to do, `[~]` started.
 Everything marked done is on `master`; "released" means tagged (the last
-tag is `version_4_3_0`).
+tag is `version_4_3_1`).
 
 ## Contents
 
@@ -67,7 +67,7 @@ Settled, so they do not have to be argued again:
 
 ## Where things stand
 
-|                      | Tigris 4.3.0 (December 2026)                                    | Lynis 3.1.7 (June 2026)                  |
+|                      | Tigris 4.3.1 (December 2026)                                    | Lynis 3.1.7 (June 2026)                  |
 |----------------------|-----------------------------------------------------------------|------------------------------------------|
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
@@ -149,8 +149,9 @@ fast the disks can be walked (a bare `find` over the same disks takes
 
 ## What has shipped
 
-**On master since 4.3.0** (a review of the 4.2.0 and 4.3.0 batch, 24
-and 25 December 2026: what it found, and what was done about it):
+**Released: 4.3.1 (25 December 2026).** What a review of the 4.2.0 and 4.3.0
+batch found on 24 and 25 December 2026, and what was done about it. The
+full list is in `CHANGES`.
 - [x] **CI is green again.** Every push since 10 November had been red
   on Gitea, the 4.2.0 and 4.3.0 release commits among them: the lint
   job died at its first step on a binary keyring (its list of shell
@@ -223,10 +224,10 @@ and 25 December 2026: what it found, and what was done about it):
   to 210, and as many on every host that runs the agent. To decide: one
   finding for a package's files missing under one directory, past some
   count, or an acceptance for the fleet.
-- [ ] **Publish it.** 4.2.0 and 4.3.0 have no artefacts and the website
-  shows 4.1.0, whose own release is still a draft. The next tag builds
-  and attaches everything; the release and Pages workflows changed
-  above run only on GitHub and are unproven until then.
+- [~] **Publish it.** 4.2.0 and 4.3.0 have no artefacts and the website
+  showed 4.1.0, whose own release is still a draft. This tag builds and
+  attaches everything; the release and Pages workflows changed above
+  run on GitHub for the first time with it, and are to be watched.
 
 **Released: 4.3.0 (8 December 2026).** Windows PowerShell engine
 (`windows/tigris.ps1` + 14 checks, 43 finding ids), compliance rollup

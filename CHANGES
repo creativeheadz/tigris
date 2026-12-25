@@ -1,6 +1,96 @@
 NOTE: To read changes made to the Debian package (since
 August 23rd 2001) see the changelog.Debian file
 
+Changes (v 4.3.1)
+--------------------
+
+4.3.1 is what a review of 4.2.0 and 4.3.0 found, and what was done
+about it. Those two releases went out on a red build: the lint job had
+been dying at its first step since 10 November, so most of CI had not
+run for a month, and neither release got its packages. If you took
+4.3.0, take this.
+
+Three checks of 4.3.0 reported what was not so:
+
+- check_k8s failed every stock kubeadm node (kube002f): it read the
+  "enabled: true" of the webhook block in the kubelet's config.yaml as
+  anonymous authentication. The configuration is read by key path now,
+  in YAML and JSON, with the flags that override it
+  (kubeadm-flags.env, /etc/default/kubelet, the drop-ins) and k3s's and
+  RKE2's kubelet-arg. For kubeconfigs, the join token and the cluster's
+  keys it judges who can get to the file, not the mode alone.
+- check_ssh_keys reported every authorized_keys that is a symbolic link
+  as writable by everyone (sshk002w), on a running system. It follows
+  the link, takes every uid 0 for root, reports a file that belongs to
+  another account, leaves a group that is the account's alone in peace,
+  and reads each line as sshd does. New: RSA keys under 2048 bits
+  (sshk004w).
+- check_wireguard called a 0644 configuration inside the 0700
+  /etc/wireguard a key local users can read (wgrd001f). A directory
+  that keeps everyone else out closes what is under it. It also looks
+  at keys kept in files of their own and at systemd-networkd's .netdev
+  files, and needs root, saying so.
+
+The GitHub Action of 4.3.0 could not start: tigris took -B only as its
+first option, and from another directory no check found its config.
+Both are fixed in tigris. The Action takes its inputs through the
+environment, pins its upload step, refuses a mistyped fail-on (it used
+to mean "never fail"), audits as root where sudo allows (sudo: auto),
+and honours a tigris.accepted in the job's directory.
+
+The Windows engine had never been run by its own suite, which passed
+wherever PowerShell was missing, and it is everywhere. Run for real:
+check_winrm_tls.ps1 threw on a mis-escaped quote, so win039f to win041w
+were never reported; tigris.accepted was read with two columns
+swapped; under Windows PowerShell 5.1 a live run stopped at start-up; a
+signature age of 4294967295 overflowed; a Defender that gave no answer
+was reported as switched off. All fixed. The firewall is read from the
+active store, the JSON Lines are plain ASCII with LF as the contract
+says, and the scripts are ASCII. CI runs the suite under PowerShell on
+every push, and fixtures raise all 43 ids.
+
+The engine then had its first field pass on a real Windows: GitHub's
+Windows Server 2025 runner, under Windows PowerShell 5.1 and PowerShell
+7 (.github/workflows/windows-field.yml, started by hand), with every
+finding held against what the host says for itself. Both PowerShells
+agreed and no check threw, and two readings were wrong in the parts no
+fixture had reached: a lockout threshold of 10 was reported as "Never",
+and win027w could not fire at all (auditpol's rows end in a comma).
+Both are mended and read by number now, in any language: secedit
+/export for the password policy, auditpol /backup for the audit policy.
+win039f no longer blames Basic authentication where WinRM refuses
+unencrypted traffic. Windows 11, Server 2022 and domain members are
+still to come; windows/README.md says what is tested and what is not.
+
+Webhook: a URL that cannot work, a JSON report switched off, or no curl
+and no wget stop the run before it starts (con024e) instead of being
+mentioned after it, and a failed post names the webhook by host alone,
+its path being its password. --webhook and Tigris_Webhook_URL are in
+the usage text, tigris(8), tigris.conf and doc/json-format.md, where
+they never were.
+
+tigris-export: the XML keeps text outside ASCII (it was written a byte
+at a time, as mojibake) and carries the whole summary; the compliance
+rollup lists controls in the order they are counted (3.3 before 10.1),
+gives the counts and the score, and writes what the run record says as
+text, not markup. Both formats are in tigris-export(8).
+
+Also: issue003w names the file that is missing, and
+Tigris_Issue_Compare and the three switches of 4.3.0's checks are in
+tigris.conf; postconf is run once and its error quoted (mail005w);
+cont013w counts its warnings.
+
+Packaging and CI: packaging/mkapk.sh builds on Alpine 3.25, whose
+abuild keeps its keys and its packages elsewhere (4.2.0's .apk was
+built and not found). A release is a draft until its packages are
+attached, each format is tried three times, and the Pages actions are
+current, so the website follows the release again. tests/shlint.sh is
+the one list of shell scripts for CI and for local-ci, tests/local-ci.sh
+pulls the images CI pulls, and tests/action_check.sh holds every
+workflow to pinned actions and no expression inside a run: script.
+
+696 finding ids, 127 fixture suites, 22 CI jobs.
+
 Changes (v 4.3.0)
 --------------------
 

@@ -4,7 +4,7 @@
 %define debug_package %{nil}
 
 Name:           tigris
-Version:        4.3.0
+Version:        4.3.1
 Release:        1%{?dist}
 Summary:        Security auditor for Linux, macOS and the BSDs, descended from TIGER
 License:        GPL-2.0-or-later
@@ -73,6 +73,14 @@ fi
 %{_mandir}/man8/tigris-accept.8*
 
 %changelog
+* Fri Dec 25 2026 Andrei Trimbitas <a.trimbitas@oldforge.tech> - 4.3.1-1
+- Tigris 4.3.1: what a review of 4.2.0 and 4.3.0 found. check_k8s no longer
+  fails every kubeadm node, check_ssh_keys follows links, check_wireguard
+  judges who can reach a key; the GitHub Action starts (-B anywhere); the
+  Windows engine is run by its suite and five defects in it are fixed;
+  the webhook fails before the run; XML keeps text outside ASCII; the
+  .apk builds on Alpine 3.25.
+
 * Tue Dec 08 2026 Andrei Trimbitas <a.trimbitas@oldforge.tech> - 4.3.0-1
 - Tigris 4.3.0: Windows PowerShell engine (windows/tigris.ps1 + 14 checks,
   43 finding ids), compliance rollup and XML export in tigris-export,

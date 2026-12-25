@@ -263,7 +263,7 @@ jobs:
           docker build -t app .
           mkdir rootfs
           docker export "$(docker create app)" | sudo tar -C rootfs -xf -
-      - uses: creativeheadz/tigris@master   # pin a commit or a release tag, as for any action
+      - uses: creativeheadz/tigris@version_4_3_1   # or a commit, as for any action
         with:
           root: rootfs
           profile: container
@@ -286,7 +286,7 @@ Its outputs are `sarif-file`, `jsonl-file`, `report-file` and
 `exit-code`. A `tigris.accepted` at the top of the repository the job
 runs in is honoured, so a finding the project has decided to live with
 does not fail its build and stays marked in the report. The Action as
-tagged in 4.3.0 does not start; use a later one.
+tagged in 4.3.0 does not start; use 4.3.1 or later.
 
 ## Compliance mapping
 
@@ -447,7 +447,10 @@ archive, not this fork.
 ## Where it is going
 
 [ROADMAP.md](ROADMAP.md) has the decisions, the status and what is next.
-4.3.0 brought the PowerShell engine for Windows, the GitHub Action, the
+4.3.1 mends what a review found in the two releases before it: three
+checks that reported what was not so, an Action that could not start, a
+Windows engine its own tests had never run, and releases without their
+packages. 4.3.0 brought the PowerShell engine for Windows, the GitHub Action, the
 XML and compliance exports, webhooks and three checks for how servers
 are run now (authorized keys, WireGuard, Kubernetes nodes); 4.2.0
 finished the fifth round of Lynis test-level parity, 111 of the 179
