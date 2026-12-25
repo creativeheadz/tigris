@@ -61,7 +61,7 @@ apk)
     # in the package after the public half beside the private key,
     # and apk matches that name against its trusted keys, so the
     # private half is staged under the name of the committed public
-    # half it belongs to — proven with openssl, not assumed. A key
+    # half it belongs to (proven with openssl, not assumed). A key
     # whose public half is not committed fails closed here, and
     # abuild signs only with PACKAGER_PRIVKEY (abuild-keygen -a
     # writes it; there is no keygen on this path, so it is written

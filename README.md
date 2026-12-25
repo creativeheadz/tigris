@@ -4,7 +4,8 @@
 
 <p align="center">
   <b>A security auditor for Linux, macOS and the BSDs, in plain POSIX shell.</b><br>
-  TIGER's thirty years of checks, rebuilt for how Linux is run today.
+  TIGER's thirty years of checks, rebuilt for how Linux is run today,<br>
+  and a PowerShell engine that writes the same report for Windows.
 </p>
 
 <p align="center">
@@ -25,6 +26,7 @@
   <a href="#in-ci-the-github-action">In CI</a> ·
   <a href="#compliance-mapping">Compliance</a> ·
   <a href="#reports-drift-and-exit-status">Reports and drift</a> ·
+  <a href="#windows">Windows</a> ·
   <a href="#install">Install</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="https://creativeheadz.github.io/tigris/findings/">Every finding</a>
@@ -167,22 +169,25 @@ of fifteen categories, which the JSON carries. The website has
 its fix and the controls it is evidence about, and `make` builds them
 all into `doc/explanations.html`.
 
+The counts take in the 43 ids of the [Windows engine](#windows), which
+sorts its findings into the same categories.
+
 | Category | Ids | What is looked at |
 |---|---:|---|
 | **services** | 132 | What enabled systemd services and timers run, their unit files and sandboxing, time synchronisation, inetd; Apache, nginx and its TLS; MySQL and MariaDB, PostgreSQL, Redis, MongoDB, Oracle; Postfix, Exim, Dovecot and sendmail; PHP, SNMP, Squid, CUPS; certificates about to expire, private keys, entropy |
 | **filesystem** | 100 | Setuid and setgid files against what the installed packages make so (on Debian and Ubuntu, from a list built from Debian's archive and real installs, each finding naming the package a file came from), world-writable files (each one under the system trees, with what reads it there; counted per directory elsewhere) and directories (a sticky one only under /etc, /usr and the like), devices, files nobody owns, `/tmp` and `/dev/shm` mount options, disk encryption (LUKS, FileVault), swap, core dumps, umask |
-| **accounts** | 98 | Password and shadow files, root's account, groups, sudo's and doas's rules (NOPASSWD, wildcards, `!authenticate`), PAM's password quality and lockout, how new passwords are hashed (DES, MD5, SHA at 5000 rounds), every account's PATH, login shells, accounts that never logged in, Kerberos encryption types and keytabs, LDAP's root password |
-| **network** | 63 | What listens on which port, IPv4 and IPv6, and as whom; network sysctls; NFS exports; NTP; DNS resolvers (`resolv.conf`, unbound, BIND); a `localhost` that `/etc/hosts` sends elsewhere; sendmail's configuration |
+| **accounts** | 98 | Password and shadow files, root's account, groups, sudo's and doas's rules (NOPASSWD, wildcards, `!authenticate`), PAM's password quality and lockout, how new passwords are hashed (DES, MD5, SHA at 5000 rounds), every account's PATH, login shells, what the login banners say, accounts that never logged in, Kerberos encryption types and keytabs, LDAP's root password |
+| **network** | 63 | What listens on which port, IPv4 and IPv6, and as whom; network sysctls; NFS exports; NTP; DNS resolvers (`resolv.conf`, unbound, BIND); a `localhost` that `/etc/hosts` sends elsewhere; WireGuard keys others can read and tunnel configurations others can write, for wg-quick and systemd-networkd; sendmail's configuration |
 | **tigris** | 45 | Tigris's own configuration and the run itself |
 | **kernel** | 42 | Hardening sysctls, uncommon protocol and filesystem modules left loadable, AppArmor, SELinux, TOMOYO or PaX enforcing, SELinux running in another mode than it boots into, kernel lockdown, System Integrity Protection on macOS |
 | **packages** | 37 | Installed files against dpkg, rpm, apk and pacman; security updates waiting and whether they install themselves; dpkg's mode overrides; compilers and who may run them; macOS software updates, FreeBSD's package audit |
 | **intrusion** | 34 | Rootkit traces, processes running deleted binaries, `.exrc` files, places intruders are known to use, whether an intrusion detection or prevention system is installed |
-| **ssh** | 33 | sshd's effective configuration: root login, passwords, empty passwords, X11, PAM, weak ciphers, MACs and key exchange |
+| **ssh** | 33 | sshd's effective configuration: root login, passwords, empty passwords, X11, PAM, weak ciphers, MACs and key exchange; every account's `authorized_keys`: who else can write them, DSA and short RSA keys, root's keys that nothing limits |
 | **logging** | 32 | Log files, auditd running with rules, logs kept across reboots, remote logging (rsyslog, syslog-ng, journal upload), process accounting |
 | **boot** | 21 | Secure Boot (off, in setup mode, on), lockdown, single-user mode, systemd's debug shell left enabled, the boot loader's password, macOS launch daemons |
 | **cron** | 17 | `/etc/crontab`, `cron.d`, the `cron.daily` and other scripts, and users' crontabs: who can write them, whose they are, and what the jobs they hold run |
 | **integrity** | 17 | Signatures of system binaries, and AIDE, Tripwire or integrit when installed, and how they are configured: a database never built, AIDE with no configuration or hashing with MD5 or SHA-1 only, no watcher at all |
-| **containers** | 16 | Who can use the Docker or Podman socket, the Docker API on TCP without TLS, privileged containers, host namespaces, the host's `/` mounted in one |
+| **containers** | 16 | Who can use the Docker or Podman socket, the Docker API on TCP without TLS, privileged containers, host namespaces, the host's `/` mounted in one; on a Kubernetes, k3s or RKE2 node, kubeconfigs and join tokens anyone can read, a kubelet that answers callers it does not know, cluster keys open to others |
 | **firewall** | 9 | Incoming traffic denied unless something accepts it, IPv4 and IPv6, read from the kernel's ruleset (nft, iptables, ufw, firewalld), and the ports Docker publishes past it; pf and ipfw on the BSDs and macOS |
 
 ### Profiles
@@ -372,6 +377,30 @@ new one), for CI and monitoring:
 | 4 | FAIL |
 | 5 | ALERT |
 
+## Windows
+
+`windows/tigris.ps1` is the same auditor for Windows, in PowerShell
+(Windows PowerShell 5.1 or PowerShell 7), with nothing to install:
+fourteen checks and 43 finding ids for Defender and its attack surface
+rules, the firewall, BitLocker, UAC, local accounts and password policy,
+SMB and Remote Desktop, updates, Secure Boot and virtualization-based
+security, audit policy, services, credential protection (WDigest, LSA,
+NTLM, LAPS), WinRM and old TLS, scheduled tasks and autoruns.
+
+```powershell
+.\windows\tigris.ps1                        # the audit: text and JSON Lines in .\log\
+.\windows\tigris.ps1 explain win016f        # what a finding means and how to fix it
+```
+
+It writes the same JSON Lines to the same schema, with the same
+categories, compliance controls, acceptance file, score and exit
+status, so `tigris-diff` and `tigris-export` read a Windows report as
+they read any other. The engine, its reports and every finding id are
+tested under PowerShell on each push, from fixtures. The parts that read
+a live Windows host have not yet had a field pass on real machines:
+[windows/README.md](windows/README.md) says what is tested, what is
+not, and the limits known so far.
+
 ## Install
 
 Every release comes with packages, built and tested in CI, that install
@@ -415,7 +444,12 @@ archive, not this fork.
 ## Where it is going
 
 [ROADMAP.md](ROADMAP.md) has the decisions, the status and what is next.
-4.1.0 finishes the Lynis test-level parity rounds, exports SARIF and
+4.3.0 brought the PowerShell engine for Windows, the GitHub Action, the
+XML and compliance exports, webhooks and three checks for how servers
+are run now (authorized keys, WireGuard, Kubernetes nodes); 4.2.0
+finished the fifth round of Lynis test-level parity, 111 of the 179
+tests that report something covered in full; 4.1.0 ran the first four
+rounds, exports SARIF and
 CSV, names scan identities, skips whole filesystems on request and
 signs its releases; 4.0.0 gives Tigris its own names (`tigris.conf`,
 `Tigris_*`, `/etc/tigris`) and keeps reading the old ones, goes deeper
@@ -428,8 +462,7 @@ audit to macOS and FreeBSD, from fixture roots on any machine; 3.7.0
 finished the offline audit, so an image reads as fully as a running
 system, and brought the packages; 3.6.0 the compliance mapping, the
 transparent summary and five server-side checks; 3.5.0 the offline
-audit. Later a PowerShell
-engine for Windows against the same contract. Every change
+audit. Next for Windows is a field pass on real hosts. Every change
 is measured for wall time, CPU and memory.
 
 ## Lineage

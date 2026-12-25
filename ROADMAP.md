@@ -7,7 +7,7 @@ is the reference point because it is the tool people compare against:
 everything Lynis checks on a platform Tigris supports, Tigris checks
 too, tracked group by group in `doc/parity-matrix.md`.
 
-*Last updated 8 December 2026.* `[x]` done, `[ ]` to do, `[~]` started.
+*Last updated 25 December 2026.* `[x]` done, `[ ]` to do, `[~]` started.
 Everything marked done is on `master`; "released" means tagged (the last
 tag is `version_4_3_0`).
 
@@ -72,14 +72,14 @@ Settled, so they do not have to be argued again:
 | Language             | POSIX shell, no dependencies                                    | POSIX shell                              |
 | Licence              | GPL-2.0-or-later                                                | GPL-3.0                                  |
 | Checks               | 125 check scripts, 696 finding ids in 15 categories, each explained | ~470 test ids in 42 categories        |
-| Platforms            | Linux: Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch            | Linux, macOS, BSD, Solaris, AIX          |
+| Platforms            | Linux (Debian/Ubuntu, Fedora/RHEL/SUSE, Alpine, Arch), macOS, FreeBSD; Windows through a PowerShell engine | Linux, macOS, BSD, Solaris, AIX |
 | Machine output       | JSON Lines with a versioned schema, next to the text report     | `report.dat` (key=value)                 |
 | Explanations         | `tigris explain ID`, one metadata file per id (severity, category, checks) | Suggestions linked to the CISOfy website |
 | Compliance mapping   | CIS v8, NIST 800-53, ISO 27001:2022, Cyber Essentials, per finding, in the JSON                          | Enterprise (paid) edition only |
 | Change over time     | `tigris-diff` and `tigris-accept`; `tigercron`                  | Mostly point-in-time                     |
 | Package integrity    | dpkg, rpm, apk, pacman, one finding id per kind of problem      | Limited                                  |
 | Offline audit        | `tigris --root`: every check reads an image except the ten that need the running system, nothing in it is run; a container image with every distribution's package tools | None |
-| Tests                | 127 fixture suites, 19 CI jobs on every push                     | No per-check suite found in the repository |
+| Tests                | 127 fixture suites, 22 CI jobs on every push                     | No per-check suite found in the repository |
 | Lynis parity         | Linux groups covered in Phase A (see below); macOS, BSD done; Solaris backlogged, AIX not planned | 43 test groups across Linux, macOS, BSD, Solaris |
 
 Lynis is broad, maintained and popular (16k GitHub stars). Tigris
@@ -149,6 +149,77 @@ fast the disks can be walked (a bare `find` over the same disks takes
 
 ## What has shipped
 
+**On master since 4.3.0** (a review of the 4.2.0 and 4.3.0 batch, 24
+and 25 December 2026: what it found, and what was done about it):
+- [x] **CI is green again.** Every push since 10 November had been red
+  on Gitea, the 4.2.0 and 4.3.0 release commits among them: the lint
+  job died at its first step on a binary keyring (its list of shell
+  scripts was a copy that had drifted from `tests/local-ci.sh`'s), so
+  none of the sixty steps after it ran. `tests/shlint.sh` is the one
+  list now. The privacy scan, the webhook suite as root, the fired job
+  and the apk build each had a failure of their own, fixed below.
+- [x] **The Windows engine runs in its suite.** `tests/windows_check.sh`
+  had said ok on every run without once starting PowerShell (no runner
+  has it). Run for real, in Microsoft's PowerShell container
+  (`tests/pwsh-container.sh`, CI's windows job), it failed. Fixed:
+  `check_winrm_tls.ps1` threw on a mis-escaped quote, so win039f to
+  win041w were never reported; `tigris.accepted` was read with its
+  expiry and pattern columns swapped; under Windows PowerShell 5.1 a
+  live run stopped at start-up (`$IsLinux` under strict mode); a
+  signature age of 4294967295 overflowed; a Defender that answers
+  nothing was reported as switched off, on a guess. The firewall is
+  read from the active store (Group Policy included), the JSON Lines
+  are plain ASCII with LF as the contract says, and every script is
+  ASCII. Fixtures raise all 43 ids, the acceptance file's cases, a
+  check that throws, a run without Administrator.
+- [x] **`check_k8s` no longer fails every kubeadm node.** It read the
+  webhook block's `enabled: true` as anonymous authentication
+  (kube002f, a FAIL, on a stock node). The kubelet's configuration is
+  read by key path, in YAML and JSON, with the flags that override it
+  and k3s's and RKE2's `kubelet-arg`; who can reach a credential or a
+  key is judged, not its mode alone; the join token and RKE2's files
+  are covered.
+- [x] **`check_ssh_keys`** judged a symbolic link by the link's own
+  mode on a running system (sshk002w for every linked
+  `authorized_keys`). It follows the link, takes every uid 0 for root,
+  reports files that belong to another account, leaves a group that is
+  the account's alone in peace, reads lines as sshd does, and reports
+  RSA keys under 2048 bits (sshk004w, new).
+- [x] **`check_wireguard`** called a 0644 configuration in the 0700
+  `/etc/wireguard` a key local users can read. It judges who can get to
+  the file (`shielded`, in initdefs), and also looks at keys kept in
+  files of their own and at systemd-networkd's `.netdev` files.
+- [x] **The GitHub Action starts.** As tagged in 4.3.0 it stopped at
+  init002e: `tigris -q -B DIR` took `-B` only as the first option, and
+  from another directory no check found its config. Both fixed in
+  tigris itself. The Action takes its values through the environment,
+  pins its upload step, refuses a mistyped `fail-on`, audits as root
+  where sudo allows, and has a suite that runs its script
+  (`tests/action_check.sh`).
+- [x] **Webhook:** a URL that cannot work, a JSON report switched off
+  or no curl and wget stop the run before it starts (con024e, new); a
+  failed post names the webhook by host alone, its path being its
+  password. Documented in the usage text, the man page, both conf
+  files and `doc/json-format.md`.
+- [x] **`tigris-export`:** the XML keeps text outside ASCII (it was
+  mojibake) and carries the whole summary; the compliance rollup sorts
+  3.3 before 10.1 and escapes what the run record says. Both formats
+  are in `tigris-export(8)` now.
+- [x] **Releases:** 4.2.0 and 4.3.0 went out on GitHub with no
+  packages. abuild 3.18 (Alpine 3.25) had moved its key and package
+  directories (`packaging/mkapk.sh` settles both itself now), and a
+  mirror's bad minute cost a release everything: each format is tried
+  three times, and a release stays a draft until its packages are
+  attached. The Pages actions are moved to their current releases (the
+  site had stayed at 4.1.0).
+- [x] `issue003w` names the file that is missing, and the three
+  template ids are raised by a suite; `Tigris_Issue_Compare` and the
+  three switches of 4.3.0's checks are in `tigris.conf`.
+- [ ] **Publish it.** 4.2.0 and 4.3.0 have no artefacts and the website
+  shows 4.1.0, whose own release is still a draft. The next tag builds
+  and attaches everything; the release and Pages workflows changed
+  above run only on GitHub and are unproven until then.
+
 **Released: 4.3.0 (8 December 2026).** Windows PowerShell engine
 (`windows/tigris.ps1` + 14 checks, 43 finding ids), compliance rollup
 and XML export in `tigris-export`, composite GitHub Action
@@ -158,7 +229,7 @@ The full list is in `CHANGES`.
 
 **Released: 4.2.0 (8 December 2026).** Completes Lynis test-level
 parity round 5 (111 of 179 reporting tests fully covered, 43 in part,
-29 not at all — mostly deliberate exceptions): `check_modules`,
+29 not at all, mostly deliberate exceptions): `check_modules`,
 `debug-shell.service`, SELinux runtime-vs-config mode, PAM password
 hashing, `/etc/hosts` and `resolv.conf` search lines, AIDE rules and
 watcher presence, time-source quality, live daemon configuration
@@ -943,8 +1014,8 @@ schema, the compliance mapping and the explanations.
   PowerShell 5.1+, zero dependencies, read-only and offline by default,
   emitting the exact same `schema: 1` JSON Lines report, `meta/win*`
   explanations (`.\windows\tigris.ps1 explain ID`), `tigris.accepted`
-  support, transparent 0–100 score, and exit codes (`0/2/3/4/5`). Ten
-  modular checks under `windows/checks/` (`win001f`–`win031e`):
+  support, transparent 0 to 100 score, and exit codes (`0/2/3/4/5`). Ten
+  modular checks under `windows/checks/` (`win001f` to `win031e`):
   Microsoft Defender, Windows Firewall, BitLocker, UAC, local accounts
   and password/lockout policy, SMBv1/SMB signing/RDP NLA, Windows
   Updates and pending reboot, Secure Boot/VBS/PowerShell v2/Script
@@ -952,12 +1023,24 @@ schema, the compliance mapping and the explanations.
   unquoted service paths and legacy services. Deterministic JSON
   fixtures in `tests/fixtures/windows/` validated by `tests/windows_check.sh`.
 - [x] **Deepened Windows checks (8 December 2026):** four more modules
-  (`win032w`–`win043w`, 14 checks / 43 finding ids total): Defender ASR
+  (`win032w` to `win043w`, 14 checks / 43 finding ids total): Defender ASR
   rules and Network Protection (`check_asr.ps1`), WDigest/LSASS
   RunAsPPL/NTLMv2/LAPS (`check_credentials.ps1`), WinRM encryption and
   Schannel legacy TLS (`check_winrm_tls.ps1`), and privileged scheduled
   tasks / suspicious Run/RunOnce autoruns (`check_tasks_autoruns.ps1`).
-- [ ] Real-host Windows 11 / Server 2022 field pass.
+- [x] **The engine under test (24 December 2026):** run for real under
+  PowerShell on every push, with the defects that found (above). What
+  is tested is the engine and each check's judging half, from
+  fixtures; `windows/README.md` says so, and lists the limits known in
+  the halves that read the host.
+- [ ] Real-host Windows 11 / Server 2022 field pass: the halves that
+  read the host (Defender, the registry, WSMan, `net accounts`,
+  `auditpol`) have never run on Windows. Known before it starts:
+  `net accounts` and `auditpol` are read in English only; a
+  third-party antivirus is recognised by its Security Center
+  registration alone; Remote Desktop's policy keys are not read. A
+  manually started job on a GitHub Windows runner would be a first
+  pass at no cost.
 
 ## Engineering, ongoing
 
