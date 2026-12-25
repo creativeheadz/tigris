@@ -11,6 +11,14 @@ name: Release image
 # attestation. Only on GitHub: the same workflow runs on the Gitea
 # mirror, which has no such registry.
 #
+# The release is a draft until its packages are attached and proven,
+# and is published by the last step of the packages job. 4.2.0 and
+# 4.3.0 were created published and their package builds then failed
+# (abuild had moved its directories; a Fedora mirror failed a checksum):
+# for two weeks the latest release had nothing to download. A build
+# that fails is tried again twice, since a mirror's bad minute is not
+# a reason to release nothing.
+#
 # Actions are pinned to a commit (the tag after # is what it was); the
 # version from the tag reaches scripts through env, never interpolated.
 on:
@@ -75,7 +83,8 @@ jobs:
             printf 'Container image: `ghcr.io/creativeheadz/tigris:%s`\n\n' "$v"
             printf '%s\n' 'Verify what you download against `SHA256SUMS` and the `.asc` signatures (`sh packaging/verify-sigs.sh DIR tigris-release.gpg`, with the key from these assets), and the packages and the image against their provenance attestations (`gh attestation verify FILE --owner creativeheadz`).'
           } > notes.md
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Tigris $v" --notes-file notes.md
+          # a draft: nobody sees a release before its packages are on it
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Tigris $v" --notes-file notes.md
 
   packages:
     needs: notes
@@ -92,14 +101,34 @@ jobs:
         id: v
         run: echo "version=$(echo "${GITHUB_REF_NAME#version_}" | tr _ .)" >> "$GITHUB_OUTPUT"
       - name: Build the packages
+        env:
+          TIGRIS_ABUILD_KEY: ${{ secrets.TIGRIS_ABUILD_KEY }}
         run: |
-          mkdir -p "$RUNNER_TEMP/out/deb" "$RUNNER_TEMP/out/rpm" "$RUNNER_TEMP/out/apk"
-          docker run --rm -v "$PWD:/tiger:ro" -v "$RUNNER_TEMP/out/deb:/out" debian:stable sh /tiger/packaging/ci.sh deb /out
-          docker run --rm -v "$PWD:/tiger:ro" -v "$RUNNER_TEMP/out/rpm:/out" fedora:latest sh /tiger/packaging/ci.sh rpm /out
-          printf '%s' "${{ secrets.TIGRIS_ABUILD_KEY }}" > "$RUNNER_TEMP/builder.rsa"
-          docker run --rm -v "$PWD:/tiger:ro" -v "$RUNNER_TEMP/out/apk:/out" -v "$RUNNER_TEMP/builder.rsa:/builder.rsa:ro" \
-            -e TIGRIS_APK_RELEASE=1 -e TIGRIS_ABUILD_KEY_FILE=/builder.rsa alpine:latest sh /tiger/packaging/ci.sh apk /out
+          # build FORMAT IMAGE [docker options]: packaging/ci.sh in a
+          # fresh container, into an empty directory, three times at most
+          build()
+          {
+            fmt=$1 img=$2; shift 2
+            for try in 1 2 3; do
+              sudo rm -rf "$RUNNER_TEMP/out/$fmt"
+              mkdir -p "$RUNNER_TEMP/out/$fmt"
+              docker run --rm -v "$PWD:/tiger:ro" -v "$RUNNER_TEMP/out/$fmt:/out" "$@" "$img" sh /tiger/packaging/ci.sh "$fmt" /out && return 0
+              echo "::warning::the $fmt build failed (attempt $try of 3)"
+              sleep 30
+            done
+            echo "::error::no $fmt package after three attempts"
+            return 1
+          }
+          build deb debian:stable
+          build rpm fedora:latest
+          printf '%s' "$TIGRIS_ABUILD_KEY" > "$RUNNER_TEMP/builder.rsa"
+          # (the shell stops at the first failure: the key file is removed
+          # whichever way the build went)
+          st=0
+          build apk alpine:latest -v "$RUNNER_TEMP/builder.rsa:/builder.rsa:ro" \
+            -e TIGRIS_APK_RELEASE=1 -e TIGRIS_ABUILD_KEY_FILE=/builder.rsa || st=$?
           rm -f "$RUNNER_TEMP/builder.rsa"
+          exit $st
       - name: The source tarball, the sums, and the packaging files with the sum in
         env:
           VERSION: ${{ steps.v.outputs.version }}
@@ -141,3 +170,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/src/* "$RUNNER_TEMP"/out/deb/* "$RUNNER_TEMP"/out/rpm/* "$RUNNER_TEMP"/out/apk/* "$RUNNER_TEMP"/out/packaging/* "$RUNNER_TEMP"/out/SHA256SUMS "$RUNNER_TEMP"/out/SHA256SUMS.asc packaging/keys/tigris-release.gpg --clobber
+      - name: Publish the release, now that it has its packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false

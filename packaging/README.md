@@ -93,7 +93,8 @@ setup and rotation are in `doc/release-signing.md`; the outline:
   positive and negative cases (tampered bytes fail, the wrong key
   fails) on throwaway fixtures; `ci.sh` runs it on every format.
 - `sh packaging/mkapk.sh` makes no key silently: plain it needs a
-  key already in `~/.abuild`, `--throwaway-key` makes a throwaway
+  key already in abuild's directory (`~/.abuild`, or
+  `~/.config/abuild` from abuild 3.18), `--throwaway-key` makes a throwaway
   one (development and CI), and `--release` proves the key matches
   the public half committed under `packaging/keys/` and never
   keygens. `ci.sh apk` switches to `--release` on

@@ -32,7 +32,8 @@ Provisioning is a maintainer task, done once, ideally offline:
    extend or rotate before then.
 2. abuild: on Alpine, `abuild-keygen -a -n -q -b 4096` with
    `PACKAGER` set to the maintainer address, commit only the
-   `.rsa.pub` it writes to `~/.abuild/` as
+   `.rsa.pub` it writes to `~/.abuild/` (`~/.config/abuild/` from
+   abuild 3.18, Alpine 3.25) as
    `packaging/keys/<address>-<hex>.rsa.pub`. Record the
    fingerprint below (`openssl dgst -sha256` over the `.rsa.pub`).
 3. Keep both private halves offline (the GPG revocation
