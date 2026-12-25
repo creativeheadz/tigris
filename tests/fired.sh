@@ -62,9 +62,16 @@ else
   sh "$TIGER/tests/pwsh-container.sh" "$W/win" > "$W/win.out" 2>&1
   [ -s "$W/win/log" ] || { echo "FAIL the PowerShell container run reported nothing:"; tail -5 "$W/win.out"; exit 1; }
   cat "$W/win/log" >> "$W/log"
-  # a suite that failed reported less than it should: say so, the
-  # verdict below is then about the failure, not about the list
-  grep -h '^FAIL ' "$W/user.out" "$W/root.out" "$W/win.out" | sort -u | sed 's/^/note: /'
+  # A suite that failed reported less than it should, and it failed:
+  # this is the one job that runs every suite as the runner's own user
+  # (the awk jobs run them as root, in containers), so a failure here is
+  # the build's, whatever the ids below add up to. It used to be a note.
+  failed=`grep -h '^FAIL ' "$W/user.out" "$W/root.out" "$W/win.out" | sort -u`
+  [ -z "$failed" ] && ok "every suite passed: as this user, as root in a container, and the Windows engine's under PowerShell" || {
+    bad "suites failed (as this user, as root in a container, or under PowerShell):"
+    printf '%s\n' "$failed" | sed 's/^/     /'
+    grep -h -A6 '^FAIL ' "$W/user.out" | head -40 | sed 's/^/     user: /'
+  }
 fi
 
 ls "$TIGER/meta" | sort > "$W/ids"
