@@ -14,7 +14,7 @@
   <br>
   <img src="https://img.shields.io/badge/finding%20ids-696-e8833a?style=flat-square&labelColor=0f1822" alt="696 finding ids">
   <img src="https://img.shields.io/badge/categories-15-e8833a?style=flat-square&labelColor=0f1822" alt="15 categories">
-  <img src="https://img.shields.io/badge/test%20suites-126-e8833a?style=flat-square&labelColor=0f1822" alt="126 test suites">
+  <img src="https://img.shields.io/badge/test%20suites-127-e8833a?style=flat-square&labelColor=0f1822" alt="127 test suites">
   <img src="https://img.shields.io/badge/CI-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20Rocky%20%C2%B7%20openSUSE%20%C2%B7%20Alpine%20%C2%B7%20Arch-c6d6e2?style=flat-square&labelColor=0f1822" alt="Tested on Debian, Ubuntu, Fedora, Rocky, openSUSE, Alpine and Arch">
 </p>
 
@@ -22,6 +22,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-it-checks">What it checks</a> ·
   <a href="#audit-a-system-that-is-not-running">Offline audit</a> ·
+  <a href="#in-ci-the-github-action">In CI</a> ·
   <a href="#compliance-mapping">Compliance</a> ·
   <a href="#reports-drift-and-exit-status">Reports and drift</a> ·
   <a href="#install">Install</a> ·
@@ -235,6 +236,52 @@ CI checks that they go on doing so; the sshd and sudo checks were compared
 against the live system the same way. Tigris writes nothing into the
 root, but the package tools may write their logs and caches there as they
 would on that system: mount it read-only if it must stay unchanged.
+
+## In CI: the GitHub Action
+
+The repository is a GitHub Action. It audits the runner, or with `root`
+a directory that holds a system (an image you built, unpacked), writes
+SARIF for code scanning, puts the compliance rollup in the job summary,
+and fails the step when the worst finding reaches the level you name:
+
+```yaml
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write        # for upload-sarif
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and unpack it
+        run: |
+          docker build -t app .
+          mkdir rootfs
+          docker export "$(docker create app)" | sudo tar -C rootfs -xf -
+      - uses: creativeheadz/tigris@master   # pin a commit or a release tag, as for any action
+        with:
+          root: rootfs
+          profile: container
+          fail-on: fail
+          upload-sarif: true
+```
+
+| Input | Default | |
+|---|---|---|
+| `root` | | The directory to audit with `--root`. Empty audits the runner itself |
+| `profile` | `quick` | `quick`, `server`, `desktop`, `container`, or `full` for none |
+| `identity` | `ci` | The name of this kind of scan, in the run record |
+| `sudo` | `auto` | `true`, `false`, or `auto`: as root when sudo asks for no password. Without root the checks that need it are skipped and listed |
+| `fail-on` | `fail` | `warn`, `fail`, `alert` or `none`. A run that could not start always fails |
+| `sarif-file` | `tigris-results.sarif` | Where the SARIF goes |
+| `upload-sarif` | `false` | Send it to GitHub code scanning |
+| `compliance-summary` | `true` | The rollup in the job summary |
+
+Its outputs are `sarif-file`, `jsonl-file`, `report-file` and
+`exit-code`. A `tigris.accepted` at the top of the repository the job
+runs in is honoured, so a finding the project has decided to live with
+does not fail its build and stays marked in the report. The Action as
+tagged in 4.3.0 does not start; use a later one.
 
 ## Compliance mapping
 

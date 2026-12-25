@@ -382,7 +382,12 @@ tigris_readconf()
     case $1 in
      -v) doversion=1;;
      -h|--help) do_usage; exit 0;;
-     -B) BASEDIR=$2; shift;;
+     # (TIGERHOMEDIR too: it is what every check started from here finds
+     # its config by, and it was left at the directory tigris was called
+     # from, so -B from anywhere else ran no check at all: init002e)
+     -B) BASEDIR=$2; TIGERHOMEDIR=$2; shift
+         TIGERVERSION="`/bin/cat $TIGERHOMEDIR/version.h 2>/dev/null`"
+         [ ! -n "$TIGERVERSION" ] && TIGERVERSION="undetermined" ;;
      -l) LOGDIR=$2; shift
          case "$LOGDIR" in @*)
            echo "--ERROR-- [con017e] -l @host, the telnet logger, is gone (it sent the report in clear, and its test was inverted so it never ran); -l takes a directory."

@@ -62,11 +62,14 @@ TigrisInstallDir="."
 #
 basedir=${TIGERHOMEDIR:=$TigrisInstallDir}
 
+# -B DIR, wherever it stands among the arguments. (The loop took $2
+# whatever came before it, so "tigris -q -B DIR" looked for its config
+# in a directory named -B: the option only worked as the first one.)
+__prev=
 for parm
 do
-   case $parm in
-   -B) basedir=$2; break;;
-   esac
+   [ "$__prev" = -B ] && { basedir=$parm; break; }
+   __prev=$parm
 done
 
 #
