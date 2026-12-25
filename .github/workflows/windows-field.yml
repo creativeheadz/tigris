@@ -40,7 +40,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $bad = 0
           foreach ($ps in 'powershell', 'pwsh') {
-            foreach ($case in @(@('weak', 4), @('weak2', 3), @('weak3', 3), @('broken', 4), @('runner', 3), @('clean', 0))) {
+            foreach ($case in @(@('weak', 4), @('weak2', 3), @('weak3', 3), @('broken', 4), @('runner', 3), @('runner2', 3), @('clean', 0))) {
               $name = $case[0]; $want = $case[1]
               $dir = "out\fixtures\$ps\$name"
               New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -108,6 +108,11 @@ jobs:
             "MinPasswordLength=$($c.MinPasswordLength.Value) MaxBadPasswordsAllowed=$($c.MaxBadPasswordsAllowed.Value) AutoUnlockInterval=$($c.AutoUnlockInterval.Value)" }
           Show 'and under Windows PowerShell 5.1' {
             & powershell -NoProfile -NonInteractive -Command '$c = [ADSI]"WinNT://$env:COMPUTERNAME"; "MinPasswordLength=$($c.MinPasswordLength.Value) MaxBadPasswordsAllowed=$($c.MaxBadPasswordsAllowed.Value) AutoUnlockInterval=$($c.AutoUnlockInterval.Value)"' }
+          Show 'secedit /export: the password policy by keys that have no language' {
+            $f = Join-Path $env:TEMP 'tigris-secpol.inf'
+            & secedit.exe /export /cfg $f /areas SECURITYPOLICY /quiet | Out-Null
+            Get-Content -Path $f | Where-Object { $_ -match '^\[|MinimumPasswordLength|LockoutBadCount|PasswordComplexity' }
+            Remove-Item -Path $f -Force }
           Show 'auditpol /backup: the five rows again, with the setting as a number' {
             $f = Join-Path $env:TEMP 'tigris-auditpol.csv'
             & auditpol.exe /backup /file:$f | Out-Null

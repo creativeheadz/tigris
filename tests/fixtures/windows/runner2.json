@@ -1,0 +1,48 @@
+{
+  "is_admin": true,
+  "host": {
+    "name": "WIN-RUNNER-02",
+    "os": "Windows",
+    "release": "Microsoft Windows Server 2025 Datacenter (10.0.26100)",
+    "arch": "AMD64"
+  },
+  "accounts": {
+    "users": [
+      { "name": "runneradmin", "sid": "S-1-5-21-1-500", "enabled": true, "password_required": true }
+    ],
+    "administrators": ["WIN-RUNNER-02\\runneradmin"],
+    "secedit_policy": [
+      "[Unicode]",
+      "Unicode=yes",
+      "[System Access]",
+      "MinimumPasswordAge = 0",
+      "MaximumPasswordAge = 42",
+      "MinimumPasswordLength = 14",
+      "PasswordComplexity = 1",
+      "PasswordHistorySize = 0",
+      "LockoutBadCount = 0",
+      "RequireLogonToChangePassword = 0",
+      "ForceLogoffWhenHourExpire = 0",
+      "NewAdministratorName = \"runneradmin\"",
+      "[Version]",
+      "signature=\"$CHICAGO$\"",
+      "Revision=1"
+    ],
+    "net_accounts": [
+      "Mindestkennwortlaenge:                                0",
+      "Sperrschwelle:                                        Nie"
+    ]
+  },
+  "audit": {
+    "auditpol_csv": [
+      "Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting,Setting Value",
+      "WIN-RUNNER-02,System,IPsec Driver,{0CCE9213-69AE-11D9-BED3-505054503030},No Auditing,,0",
+      "WIN-RUNNER-02,System,Kontosperrung,{0CCE9217-69AE-11D9-BED3-505054503030},Erfolg und Fehler,,3",
+      "WIN-RUNNER-02,System,Anmelden,{0CCE9215-69AE-11D9-BED3-505054503030},Keine Ueberwachung,,0",
+      "WIN-RUNNER-02,System,Prozesserstellung,{0CCE922B-69AE-11D9-BED3-505054503030},Erfolg,,1",
+      "WIN-RUNNER-02,System,Aendern der Ueberwachungsrichtlinie,{0CCE922F-69AE-11D9-BED3-505054503030},Keine Ueberwachung,,0",
+      "WIN-RUNNER-02,System,Benutzerkontenverwaltung,{0CCE9235-69AE-11D9-BED3-505054503030},Erfolg und Fehler,,3"
+    ],
+    "security_log_max_mb": 196
+  }
+}

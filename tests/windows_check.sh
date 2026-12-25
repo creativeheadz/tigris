@@ -187,6 +187,23 @@ has '"id":"win027w".*set to No Auditing: User Account Management, Process Creati
 [ "`grep -c '"type":"finding"' "$rjson"`" = 2 ] && ok "and nothing else: WinRM with both listeners and Basic over HTTPS is in order" ||
   { bad "the runner fixture's other findings"; grep '"type":"finding"' "$rjson" | cut -c1-200; }
 
+# The same two readings from the sources that have no language in them:
+# secedit's export (MinimumPasswordLength, LockoutBadCount) and
+# auditpol /backup's seventh field, the setting as a number. The key
+# names and the row format are what the runner printed on 25 December
+# 2026; the German words around them are made up, to stand for a Windows
+# that prints no English: the numbers must decide, and they do.
+run runner2 runner2
+[ "$rc" -eq 3 ] && ok "a host that prints no English exits 3 (WARN)" || { bad "runner2 fixture exit $rc (expected 3)"; cat "$W/runner2.out"; }
+r2json=`jsonl runner2`
+schema runner2
+has '"id":"win015w".*lockout threshold is disabled' "$r2json" && [ "`grep -c '"id":"win015w"' "$r2json"`" = 1 ] &&
+  ok "secedit's LockoutBadCount = 0 is no lockout, its MinimumPasswordLength = 14 is long enough; net accounts in another language is not needed" ||
+  { bad "secedit policy"; grep '"id":"win015w"' "$r2json" | cut -c1-300; }
+has '"id":"win027w".*set to No Auditing: Logon, Audit Policy Change\."' "$r2json" &&
+  ok "auditpol /backup's numbers: the two subcategories at 0, whatever words stand beside them" ||
+  { bad "auditpol backup rows"; grep '"id":"win027w"' "$r2json" | cut -c1-300; }
+
 # between them the fixtures raise every Windows id there is
 ls "$TIGER/meta" | grep '^win[0-9]' | sort > "$W/ids"
 cat "$wjson" "$w2json" "$w3json" "$bjson" | grep -o '"id":"win[0-9][0-9][0-9][a-z]"' | sed 's/"id":"//; s/"//' | sort -u > "$W/fired"

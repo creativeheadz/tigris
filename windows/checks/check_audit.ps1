@@ -7,16 +7,19 @@
 #   win028w - Security event log max size below 64 MB
 #
 # References:
-#   auditpol /get /category:*, Get-WinEvent -ListLog Security
+#   auditpol /backup, auditpol /get /category:*, Get-WinEvent -ListLog Security
 
 # Get-TigrisAuditGaps CSV: which of the five subcategories that matter
-# are set to No Auditing, from the rows of "auditpol /get /category:* /r":
-#   Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting
+# are set to No Auditing, from auditpol's rows:
+#   Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting[,Setting Value]
 # A subcategory is known by its GUID, which is the same in every language
-# (its name is not). The setting is the fifth field and the row goes on
-# after it: until the field pass of 25 December 2026 the check looked for
-# "No Auditing" at the end of the line, where auditpol puts a comma and
-# an empty sixth field, so no real host could ever raise win027w.
+# (its name is not). The setting is the seventh field where there is one
+# (auditpol /backup: 0 is no auditing), which is a number in every
+# language too; else the fifth, in words (auditpol /get /r, English).
+# The row goes on after the fifth field: until the field pass of 25
+# December 2026 the check looked for "No Auditing" at the end of the
+# line, where auditpol puts a comma and an empty sixth field, so no real
+# host could ever raise win027w.
 function Get-TigrisAuditGaps {
     param([string[]]$Csv)
     $want = [ordered]@{
@@ -31,7 +34,12 @@ function Get-TigrisAuditGaps {
         $c = @("$row" -split ',')
         if ($c.Count -lt 5) { continue }
         $guid = $c[3].Trim().ToUpperInvariant()
-        if ($want.Contains($guid) -and $c[4].Trim() -eq 'No Auditing') { $off[$guid] = $true }
+        if (-not $want.Contains($guid)) { continue }
+        if ($c.Count -ge 7 -and $c[6].Trim() -match '^[0-9]+$') {
+            if ([int]$c[6].Trim() -eq 0) { $off[$guid] = $true }
+        } elseif ($c[4].Trim() -eq 'No Auditing') {
+            $off[$guid] = $true
+        }
     }
     # (in auditpol's order of the five, each once; nothing at all when
     # none is off, which the caller's @() makes an empty list)
@@ -44,8 +52,22 @@ if ($null -ne $Script:Fixture) {
         $aud = $Script:Fixture.audit
     }
 } else {
+    # auditpol /backup writes the same rows with a seventh field, the
+    # setting as a number (0 none, 1 success, 2 failure, 3 both), which
+    # no language changes; /get /r has only the words. The file it
+    # writes is a temporary one of this run, removed at once. Where
+    # /backup gives nothing, the words are read.
     $polLines = @()
-    try { $polLines = @(& auditpol.exe /get /category:* /r 2>$null) } catch {}
+    $polTmp = Join-Path ([System.IO.Path]::GetTempPath()) "tigris-auditpol-$PID.csv"
+    try {
+        & auditpol.exe /backup /file:$polTmp 2>$null | Out-Null
+        if (Test-Path -LiteralPath $polTmp) { $polLines = @(Get-Content -LiteralPath $polTmp) }
+    } catch {} finally {
+        if (Test-Path -LiteralPath $polTmp) { Remove-Item -LiteralPath $polTmp -Force -ErrorAction SilentlyContinue }
+    }
+    if ($polLines.Count -lt 2) {
+        try { $polLines = @(& auditpol.exe /get /category:* /r 2>$null) } catch {}
+    }
     $secMaxMb = -1
     try {
         $log = Get-WinEvent -ListLog Security -ErrorAction SilentlyContinue

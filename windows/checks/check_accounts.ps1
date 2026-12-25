@@ -7,7 +7,7 @@
 #   win015w - Weak local password minimum length (< 8) or account lockout disabled (LockoutThreshold = 0)
 #
 # References:
-#   Get-LocalUser, Get-LocalGroupMember, net accounts
+#   Get-LocalUser, Get-LocalGroupMember, secedit /export, net accounts
 
 # Get-TigrisNetAccounts LINES: the minimum password length and the lockout
 # threshold from what "net accounts" prints: 0 for a threshold of Never,
@@ -26,6 +26,20 @@ function Get-TigrisNetAccounts {
             $v = $Matches[1]
             if ($v -eq 'Never') { $lock = 0 } elseif ($v -match '^\d+$') { $lock = [int]$v }
         }
+    }
+    return [PSCustomObject]@{ min_password_length = $min; lockout_threshold = $lock }
+}
+
+# Get-TigrisSeceditPolicy LINES: the same two numbers from the [System
+# Access] lines of "secedit /export": MinimumPasswordLength, and
+# LockoutBadCount, which is 0 for never. -1 for what the lines do not say.
+function Get-TigrisSeceditPolicy {
+    param([string[]]$Lines)
+    $min = -1
+    $lock = -1
+    foreach ($l in $Lines) {
+        if ($l -match '^\s*MinimumPasswordLength\s*=\s*(\d+)\s*$') { $min = [int]$Matches[1] }
+        elseif ($l -match '^\s*LockoutBadCount\s*=\s*(\d+)\s*$') { $lock = [int]$Matches[1] }
     }
     return [PSCustomObject]@{ min_password_length = $min; lockout_threshold = $lock }
 }
@@ -51,11 +65,25 @@ if ($null -ne $Script:Fixture) {
     try {
         $admins = @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Name })
     } catch {}
+    # The password policy, twice over. secedit /export writes it as
+    # "MinimumPasswordLength = 0" and "LockoutBadCount = 10", keys that
+    # no language changes, but only for an administrator; the file is a
+    # temporary one of this run, removed at once. net accounts prints
+    # the same for anyone, in English. The first that says is believed.
+    $secLines = @()
+    $secTmp = Join-Path ([System.IO.Path]::GetTempPath()) "tigris-secpol-$PID.inf"
+    try {
+        & secedit.exe /export /cfg $secTmp /areas SECURITYPOLICY /quiet 2>$null | Out-Null
+        if (Test-Path -LiteralPath $secTmp) { $secLines = @(Get-Content -LiteralPath $secTmp) }
+    } catch {} finally {
+        if (Test-Path -LiteralPath $secTmp) { Remove-Item -LiteralPath $secTmp -Force -ErrorAction SilentlyContinue }
+    }
     $netLines = @()
     try { $netLines = @(& net.exe accounts 2>$null) } catch {}
     $acct = [PSCustomObject]@{
         users                 = $users
         administrators        = $admins
+        secedit_policy        = $secLines
         net_accounts          = $netLines
     }
 }
@@ -77,19 +105,23 @@ if ($adminList.Count -gt 2) {
     message WARN win014w "Review local Administrators membership ('Get-LocalGroupMember -Group Administrators') and remove unnecessary accounts." "Local Administrators group has $($adminList.Count) members ($names): minimize privileged accounts."
 }
 
-# The policy: from net accounts' own lines where there are any (a live
-# host, or a fixture that carries them as a host printed them), else from
-# the two numbers a fixture gives outright.
+# The policy: from secedit's lines where there are any, then from net
+# accounts' (a live host, or a fixture that carries either as a host
+# printed it), then from the two numbers a fixture gives outright.
 $minLen = -1
 $lockout = -1
-if ($null -ne $acct.PSObject.Properties['net_accounts'] -and @($acct.net_accounts).Count -gt 0) {
-    $na = Get-TigrisNetAccounts -Lines @($acct.net_accounts)
-    $minLen = $na.min_password_length
-    $lockout = $na.lockout_threshold
-} else {
-    if ($null -ne $acct.PSObject.Properties['min_password_length'] -and $null -ne $acct.min_password_length) { $minLen = [int]$acct.min_password_length }
-    if ($null -ne $acct.PSObject.Properties['lockout_threshold'] -and $null -ne $acct.lockout_threshold) { $lockout = [int]$acct.lockout_threshold }
+if ($null -ne $acct.PSObject.Properties['secedit_policy'] -and @($acct.secedit_policy).Count -gt 0) {
+    $sp = Get-TigrisSeceditPolicy -Lines @($acct.secedit_policy)
+    $minLen = $sp.min_password_length
+    $lockout = $sp.lockout_threshold
 }
+if (($minLen -lt 0 -or $lockout -lt 0) -and $null -ne $acct.PSObject.Properties['net_accounts'] -and @($acct.net_accounts).Count -gt 0) {
+    $na = Get-TigrisNetAccounts -Lines @($acct.net_accounts)
+    if ($minLen -lt 0) { $minLen = $na.min_password_length }
+    if ($lockout -lt 0) { $lockout = $na.lockout_threshold }
+}
+if ($minLen -lt 0 -and $null -ne $acct.PSObject.Properties['min_password_length'] -and $null -ne $acct.min_password_length) { $minLen = [int]$acct.min_password_length }
+if ($lockout -lt 0 -and $null -ne $acct.PSObject.Properties['lockout_threshold'] -and $null -ne $acct.lockout_threshold) { $lockout = [int]$acct.lockout_threshold }
 
 if ($minLen -ge 0 -and $minLen -lt 8) {
     message WARN win015w "Raise minimum password length to at least 12 ('net accounts /minpwlen:12' or via Group Policy)." "Local password policy allows passwords shorter than 8 characters (minimum length: $minLen)."
