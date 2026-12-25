@@ -215,6 +215,13 @@ and 25 December 2026: what it found, and what was done about it):
 - [x] `issue003w` names the file that is missing, and the three
   template ids are raised by a suite; `Tigris_Issue_Compare` and the
   three switches of 4.3.0's checks are in `tigris.conf`.
+- [ ] **A package that removes its own files.** The Wazuh agent's .deb
+  ships a `/var/ossec/packages_files` tree that its install script
+  uses and deletes, and each file is a FAIL of its own (lin006f): 186
+  on the reference desktop, whose full run went from 13 FAIL in October
+  to 210, and as many on every host that runs the agent. To decide: one
+  finding for a package's files missing under one directory, past some
+  count, or an acceptance for the fleet.
 - [ ] **Publish it.** 4.2.0 and 4.3.0 have no artefacts and the website
   shows 4.1.0, whose own release is still a draft. The next tag builds
   and attaches everything; the release and Pages workflows changed
