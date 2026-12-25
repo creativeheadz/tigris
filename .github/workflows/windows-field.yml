@@ -87,6 +87,61 @@ jobs:
             Get-Content -Path ($report.FullName -replace '\.jsonl$', '')
           }
           exit $bad
+      - name: What this host says for itself, to hold the findings against
+        if: always()
+        shell: pwsh
+        run: |
+          # Never fails: it is the other half of the comparison. Each
+          # source a check reads, as the host gives it, so that a finding
+          # (or the lack of one) above can be checked by eye.
+          $ErrorActionPreference = 'Continue'
+          function Show { param([string]$Title, [scriptblock]$Body)
+            Write-Output ""; Write-Output "== $Title"
+            try { & $Body 2>&1 | Out-String -Width 200 | Write-Output } catch { Write-Output "   (failed: $($_.Exception.Message))" } }
+          Show 'auditpol /get /category:* /r: its header, and the five subcategories check_audit judges' {
+            $ap = & auditpol.exe /get /category:* /r
+            $ap | Select-Object -First 2
+            $ap | Where-Object { $_ -match ',(Logon|Account Lockout|User Account Management|Audit Policy Change|Process Creation),' } | ForEach-Object { "[$_]" } }
+          Show 'net accounts' { & net.exe accounts }
+          Show 'Security log' { Get-WinEvent -ListLog Security | Select-Object LogName, MaximumSizeInBytes, IsEnabled | Format-List }
+          Show 'firewall, the active store' { Get-NetFirewallProfile -PolicyStore ActiveStore | Format-Table Name, Enabled, DefaultInboundAction -AutoSize }
+          Show 'firewall, the local store' { Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction -AutoSize }
+          Show 'Defender status' { Get-MpComputerStatus | Select-Object AMRunningMode, AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AntivirusSignatureAge | Format-List }
+          Show 'Defender preferences' { Get-MpPreference | Select-Object MAPSReporting, EnableNetworkProtection, AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions | Format-List }
+          Show 'WinDefend service' { Get-Service -Name WinDefend | Select-Object Name, Status, StartType | Format-List }
+          Show 'Security Center antivirus products (no such namespace on a server)' { Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction Stop | Select-Object displayName, productState | Format-Table -AutoSize }
+          Show 'Secure Boot' { Confirm-SecureBootUEFI }
+          Show 'Device Guard' { Get-CimInstance -Namespace root/Microsoft/Windows/DeviceGuard -ClassName Win32_DeviceGuard | Select-Object VirtualizationBasedSecurityStatus, SecurityServicesRunning, SecurityServicesConfigured | Format-List }
+          Show 'PowerShell 2 feature' { Get-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2 | Select-Object FeatureName, State | Format-List }
+          Show 'script block logging policy' { Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging' -ErrorAction Stop | Format-List }
+          Show 'WinRM service' { Get-Service -Name WinRM | Select-Object Name, Status, StartType | Format-List }
+          Show 'WinRM listeners' { Get-ChildItem -Path WSMan:\localhost\Listener | ForEach-Object { "$($_.Name): " + ((Get-ChildItem -Path $_.PSPath | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ') } }
+          Show 'WinRM service settings' { 'AllowUnencrypted=' + (Get-Item WSMan:\localhost\Service\AllowUnencrypted).Value; 'Basic=' + (Get-Item WSMan:\localhost\Service\Auth\Basic).Value }
+          Show 'Schannel protocol keys' { Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols' -Recurse | ForEach-Object { $key = $_; "$($key.Name): " + (($key.GetValueNames() | ForEach-Object { "$_=" + $key.GetValue($_) }) -join ' ') } }
+          Show 'SMB server' { Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol, EnableSMB2Protocol, RequireSecuritySignature, EnableSecuritySignature | Format-List }
+          Show 'Remote Desktop' {
+            Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' | Select-Object fDenyTSConnections | Format-List
+            Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' | Select-Object UserAuthentication, SecurityLayer | Format-List
+            Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -ErrorAction SilentlyContinue | Format-List }
+          Show 'local accounts' { Get-LocalUser | Format-Table Name, Enabled, PasswordRequired, SID -AutoSize }
+          Show 'local administrators' { Get-LocalGroupMember -SID 'S-1-5-32-544' | Format-Table Name, ObjectClass, PrincipalSource -AutoSize }
+          Show 'UAC' { Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select-Object EnableLUA, ConsentPromptBehaviorAdmin, PromptOnSecureDesktop | Format-List }
+          Show 'LSA' { Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' | Select-Object RunAsPPL, RunAsPPLBoot, LmCompatibilityLevel | Format-List }
+          Show 'WDigest' { Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest' | Format-List }
+          Show 'domain' { Get-CimInstance -ClassName Win32_ComputerSystem | Select-Object PartOfDomain, Domain | Format-List }
+          Show 'updates' {
+            'RebootRequired key: ' + (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
+            'RebootPending key: ' + (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
+            Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 3 | Format-Table HotFixID, InstalledOn -AutoSize
+            Get-CimInstance -ClassName Win32_Service -Filter "Name='wuauserv'" | Select-Object Name, State, StartMode | Format-List }
+          Show 'BitLocker' { Get-BitLockerVolume | Format-Table MountPoint, ProtectionStatus, VolumeStatus -AutoSize }
+          Show 'battery' { @(Get-CimInstance -ClassName Win32_Battery).Count }
+          Show 'services whose path is unquoted and holds a blank' {
+            Get-CimInstance -ClassName Win32_Service | Where-Object { $_.PathName -and -not $_.PathName.Trim().StartsWith('"') -and $_.PathName -match '^[A-Za-z]:\\[^"]* [^"]*\.exe(\s|$)' -and $_.PathName -notmatch '^[A-Za-z]:\\Windows\\System32\\' } | Format-Table Name, StartMode, PathName -AutoSize }
+          Show 'services check_services calls legacy, as they are' { Get-Service -Name RemoteRegistry, TlntSvr, FTPSVC, SNMP, SimpTcp -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType -AutoSize }
+          Show 'scheduled tasks outside \Microsoft, enabled' { Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' -and $_.TaskPath -notlike '\Microsoft\*' } | ForEach-Object { "$($_.TaskPath)$($_.TaskName) as $($_.Principal.UserId) level $($_.Principal.RunLevel): " + (($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join '; ') } }
+          Show 'Run and RunOnce' { foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce') { if (Test-Path $k) { "[$k]"; (Get-Item $k).GetValueNames() | ForEach-Object { "  $_ = " + (Get-ItemProperty -Path $k).$_ } } } }
+          exit 0
       - name: Keep the reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
