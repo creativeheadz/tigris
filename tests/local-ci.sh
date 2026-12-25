@@ -41,16 +41,7 @@ say() { printf '%s\n' "$1"; }
 
 if run_section lint; then
   say "== lint: sh -n on every shell script"
-  lintfail=0; n=0
-  for f in $(git ls-files tiger tigris-diff tigris-accept tigris-explain tigercron config initdefs scripts systems util tests packaging); do
-    case "$f" in tests/fixtures/*|*.c|*.pl|*.txt|*.lst|*.tmpl|*.xref|*README*|*/services|*/inetd|*_list|*signatures*|*advisories*|*baseline*|*embedlist*|*facl*|*.spec|*PKGBUILD*|*.gpg|*.pub|*.asc|*.SRCINFO|*/APKBUILD) continue;; esac
-    [ -f "$f" ] || continue
-    head -1 "$f" | grep -q 'perl' && continue
-    n=$((n+1))
-    sh -n "$f" || { echo "sh -n failed: $f"; lintfail=1; }
-  done
-  echo "$n scripts checked"
-  [ "$lintfail" = 0 ] || fail=1
+  sh tests/shlint.sh syntax || fail=1
 
   say "== lint: every fixture suite"
   sh tests/all.sh || fail=1
@@ -68,19 +59,8 @@ if run_section lint; then
     say "SKIP: no passwordless sudo, the as-root suites only run on CI"
   fi
 
-  if command -v shellcheck >/dev/null 2>&1; then
-    say "== lint: ShellCheck (errors)"
-    files=
-    for f in tiger tigris-explain tigercron config initdefs util/realpath util/rootpath util/summary tests/*.sh packaging/*.sh \
-        $(git ls-files scripts systems/Linux/2 systems/MacOSX/default systems/FreeBSD/default systems/default | grep -v '\.pl$\|README\|\.lst$\|\.tmpl$\|_list$\|signatures\|advisories\|baseline\|embedlist\|facl\|/services$\|/inetd$\|\.sh$'); do
-      head -1 "$f" | grep -q perl && continue
-      files="$files $f"
-    done
-    # shellcheck disable=SC2086
-    shellcheck -s sh -S error $files || fail=1
-  else
-    say "SKIP: shellcheck is not installed"
-  fi
+  say "== lint: ShellCheck (errors)"
+  sh tests/shlint.sh shellcheck || fail=1
 fi
 
 # --- build: C helpers, docs, install (CI's build job) ---
@@ -147,6 +127,9 @@ if run_section docker; then
     done
     echo "-- opensuse/tumbleweed:latest"
     docker run --rm -v "$PWD:/tiger:ro" opensuse/tumbleweed:latest sh -c 'zypper -q install -y gawk tar findutils; sh /tiger/tests/pkg_checks.sh' || fail=1
+
+    say "== docker: the Windows engine under PowerShell"
+    sh tests/pwsh-container.sh || fail=1
 
     say "== docker: every finding id is reported by a suite"
     sh tests/fired.sh || fail=1

@@ -9,8 +9,10 @@
 # seen reported proves nothing. So message() writes each id it is handed
 # to Tigris_Fired_Log, every suite is run with that set, once as this
 # user and once as root in a debian:stable container (some findings are
-# only looked for as root, some only as a user), and the ids seen are
-# held against meta/:
+# only looked for as root, some only as a user), the Windows engine's
+# suite once under PowerShell in a container of its own
+# (tests/pwsh-container.sh: its message writes the same log), and the
+# ids seen are held against meta/:
 #
 # - an id no suite reported must be in tests/unfired.list. A new finding
 #   id therefore arrives with a fixture that makes it report.
@@ -55,9 +57,14 @@ else
     sh /tiger/tests/all.sh; chmod 644 /out/log' > "$W/root.out" 2>&1
   [ -s "$W/out/log" ] || { echo "FAIL the container run reported nothing:"; tail -5 "$W/root.out"; exit 1; }
   cat "$W/out/log" >> "$W/log"
+  # the Windows ids: no id is taken on trust for lack of a PowerShell
+  mkdir "$W/win"
+  sh "$TIGER/tests/pwsh-container.sh" "$W/win" > "$W/win.out" 2>&1
+  [ -s "$W/win/log" ] || { echo "FAIL the PowerShell container run reported nothing:"; tail -5 "$W/win.out"; exit 1; }
+  cat "$W/win/log" >> "$W/log"
   # a suite that failed reported less than it should: say so, the
   # verdict below is then about the failure, not about the list
-  grep -h '^FAIL ' "$W/user.out" "$W/root.out" | sort -u | sed 's/^/note: /'
+  grep -h '^FAIL ' "$W/user.out" "$W/root.out" "$W/win.out" | sort -u | sed 's/^/note: /'
 fi
 
 ls "$TIGER/meta" | sort > "$W/ids"

@@ -20,17 +20,7 @@ jobs:
       - name: Python jsonschema, for the schema test
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -qq python3-jsonschema
       - name: sh -n on every shell script
-        run: |
-          fail=0; n=0
-          for f in $(git ls-files tiger tigris-diff tigris-accept tigris-explain tigris-export tigercron config initdefs scripts systems util tests packaging); do
-            case "$f" in tests/fixtures/*|*.c|*.pl|*.txt|*.lst|*.tmpl|*.xref|*README*|*/services|*/inetd|*_list|*signatures*|*advisories*|*baseline*|*embedlist*|*facl*|*.spec|*PKGBUILD*) continue;; esac
-            [ -f "$f" ] || continue
-            head -1 "$f" | grep -q 'perl' && continue
-            n=$((n+1))
-            sh -n "$f" || { echo "::error file=$f::sh -n failed"; fail=1; }
-          done
-          echo "$n scripts checked"
-          exit $fail
+        run: sh tests/shlint.sh syntax
       - name: Release checksums prove, and tampered and wrong-key fail
         run: sh packaging/verify-sigs.sh --self-test
       - name: No private key material in the signing files
@@ -208,15 +198,7 @@ jobs:
       - name: Progress lines and spinner
         run: sh tests/progress_check.sh
       - name: ShellCheck (errors)
-        run: |
-          shellcheck --version | head -2
-          files=
-          for f in tiger tigris-explain tigercron config initdefs util/realpath util/rootpath util/summary tests/*.sh packaging/*.sh \
-              $(git ls-files scripts systems/Linux/2 systems/MacOSX/default systems/FreeBSD/default systems/default | grep -v '\.pl$\|README\|\.lst$\|\.tmpl$\|_list$\|signatures\|advisories\|baseline\|embedlist\|facl\|/services$\|/inetd$\|\.sh$'); do
-            head -1 "$f" | grep -q perl && continue
-            files="$files $f"
-          done
-          shellcheck -s sh -S error $files
+        run: sh tests/shlint.sh shellcheck
 
   build:
     name: Build C helpers and docs
@@ -287,6 +269,18 @@ jobs:
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y -qq python3-jsonschema
       - name: Every suite as a user and as root, ids held against tests/unfired.list
         run: sh tests/fired.sh
+
+  windows:
+    name: Windows engine under PowerShell
+    if: github.server_url != 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The engine on its fixtures, in the PowerShell container
+        # No runner has pwsh installed, and tests/all.sh passes this
+        # suite over where there is none: here it must run.
+        run: sh tests/pwsh-container.sh
 
   container:
     name: Container image, auditing a root
