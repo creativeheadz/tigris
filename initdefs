@@ -692,6 +692,22 @@ exposed()
   return 0
 }
 #
+# shielded PATH: true when a directory above PATH (an audited-system
+# path) keeps everyone but its owner out: neither its group nor others
+# may search it. What lies under it is then reached by that owner and
+# root alone, whatever the modes below say: /etc/wireguard is made 0700,
+# and a 0644 file in it is not a key anyone can read. Only the
+# directories above are judged, never PATH itself. The fields are counted
+# from the end of getpermit's line, so a blank in a name moves nothing.
+#
+shielded()
+{
+  lgetpermit "$1" 2>/dev/null |
+    $AWK '{ if (NR > 1 && pgx != 1 && pox != 1) shut = 1
+            pgx = $(NF - 6); pox = $(NF - 3) }
+          END { exit !shut }'
+}
+#
 # Write entry to change log
 #
 changelog()

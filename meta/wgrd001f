@@ -2,8 +2,25 @@ Id: wgrd001f
 Severity: FAIL
 Category: network
 Check: check_wireguard
-Fix: Run 'chmod 600 /etc/wireguard/*.conf' (chown root:root) and rotate the exposed WireGuard private key.
-References: wg(8); wg-quick(8)
+Fix: Run 'chown root:root FILE' and 'chmod 600 FILE' (root:systemd-network and 640 for networkd's files), and replace the key if anyone else has an account here.
+References: wg(8); wg-quick(8); systemd.netdev(5)
 Controls: CIS 3.3, 3.10; NIST AC-3, SC-12; ISO 8.3, 8.24; CE Secure configuration
 
-A WireGuard configuration file containing a PrivateKey is readable by group or others. Any local user who reads the private key can impersonate this host on the VPN or decrypt captured handshakes.
+A file that holds a WireGuard private key, or a preshared key, can be
+read by someone other than root: by anyone, or by a group that is not
+root's (or, for systemd-networkd's files, not systemd-network). The
+private key is the host's whole identity on the tunnel. Whoever has it
+can answer as this host to its peers and, with a recording of the
+traffic, read what was sent.
+
+What is judged is who can get to the file, not its mode alone. wg-quick's
+packages make /etc/wireguard 0700, and a 0644 file in a directory
+nobody else may enter is read by root alone: that is not reported. The
+files looked at are /etc/wireguard's *.conf with a PrivateKey line, the
+keys kept beside them in files of their own (privatekey, *.key,
+preshared keys), and systemd-networkd's *.netdev files with a
+PrivateKey= or PresharedKey=, with the file PrivateKeyFile= names.
+
+Close the file, then take the key as read if other people have accounts
+on the machine: make a new one (wg genkey) and give the peers its
+public half.

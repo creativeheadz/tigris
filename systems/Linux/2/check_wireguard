@@ -15,15 +15,34 @@
 #
 #     Please see the file `COPYING' for the complete copyright notice.
 #
-# check_wireguard: WireGuard VPN configuration permissions:
-#   wgrd001f - /etc/wireguard/*.conf containing a PrivateKey is readable past root
-#   wgrd002w - /etc/wireguard/*.conf is writable by group or others
+# check_wireguard: who can read WireGuard's private keys, and who can
+#                 change the files that configure a tunnel.
+#
+#   wgrd001f - a file holding a WireGuard private or preshared key can be
+#              read by someone other than root
+#   wgrd002w - a WireGuard configuration can be written by someone other
+#              than root
+#
+# 12/08/2026 atrimbitas - Initial version: the modes of /etc/wireguard's
+#                 *.conf files.
+# 12/24/2026 atrimbitas - Who can get to the file is judged, not its mode
+#                 alone. /etc/wireguard is made 0700, and a 0644 file in
+#                 it is read by root and nobody else: that was a FAIL
+#                 saying "local users can read the tunnel key" on hosts
+#                 where none can. A file root's own group may read is
+#                 root's. Also the keys kept beside the configuration
+#                 (privatekey, *.key, preshared keys) when they hold one,
+#                 and systemd-networkd's *.netdev files, whose PrivateKey=
+#                 networkd wants readable by root and systemd-network
+#                 alone, with the file PrivateKeyFile= names.
 #
 # References:
-#   wg(8), wg-quick(8)
+#   wg(8), wg-quick(8), systemd.netdev(5)
 #
+# Tigris: needs root
+#   the keys are root's to read: without root there is nothing to judge.
 # Tigris: offline
-#   reads /etc/wireguard/*.conf inside the root.
+#   the root's /etc/wireguard and systemd/network files.
 #
 #-----------------------------------------------------------------------------
 TigrisInstallDir='.'
@@ -42,38 +61,133 @@ done
 . $BASEDIR/initdefs
 
 [ "$Tigris_TESTMODE" = 'Y' ] && {
-  haveallcmds AWK GREP LS || exit 1
+  haveallcmds AWK GREP LS SED || exit 1
   haveallfiles BASEDIR WORKDIR || exit 1
   echo "--CONFIG-- [init003c] $0: Configuration ok..."
   exit 0
 }
 
-haveallcmds AWK GREP LS || exit 1
+haveallcmds AWK GREP LS SED || exit 1
 
+# who PATH WANTED: who beside root can read and who can write PATH (an
+# audited-system path): two lines, "read WHO" and "write WHO", each only
+# when someone can. WHO is "anyone" or "group NAME"; root's own group and
+# the group WANTED (networkd's, for its files) are nobody. Nothing at
+# all when a directory above keeps everyone out, or the path is not
+# there. Fields are counted from the end of getpermit's line.
+who()
+{
+  shielded "$1" && return 0
+  getpermit "$1" 2>/dev/null | $AWK -v want="$2" '
+    { grp = $(NF - 12); gr = $(NF - 8); gw = $(NF - 7); o_r = $(NF - 5); o_w = $(NF - 4)
+      ours = (grp == "root" || grp == "0" || (want != "" && grp == want))
+      if (o_r == 1) print "read anyone"; else if (gr == 1 && !ours) print "read group " grp
+      if (o_w == 1) print "write anyone"; else if (gw == 1 && !ours) print "write group " grp
+      exit }'
+}
+# its mode as ls shows it, for the message
+mode()
+{
+  lsline "$1" 2>/dev/null | $AWK '{ print $1; exit }'
+}
+# judge PATH KIND WANTED FIX: wgrd001f when PATH (which holds a key) is
+# read past root, wgrd002w when it is written past root. KIND says what
+# the file is, FIX how to close it.
+judge()
+{
+  __w=`who "$1" "$3"`
+  [ -n "$__w" ] || return 0
+  __m=`mode "$1"`
+  __r=`printf '%s\n' "$__w" | $SED -n 's/^read //p'`
+  __wr=`printf '%s\n' "$__w" | $SED -n 's/^write //p'`
+  [ -n "$__r" ] && [ "$2" != plain ] &&
+    message FAIL wgrd001f "$4, and replace the key if anyone else has an account here: it has to be taken as read." "\`$1' holds $2 and $__r can read it ($__m): whoever has the key can stand in for this host on the tunnel."
+  [ -n "$__wr" ] &&
+    message WARN wgrd002w "$4." "\`$1' can be written by $__wr ($__m): whoever writes a tunnel's configuration chooses its peers and routes, and wg-quick runs its PostUp lines as root."
+  return 0
+}
+# keyline FILE: true when FILE is one line holding a WireGuard key and
+# nothing else: 32 bytes in base64, 43 characters and an =
+# (counted, not matched with {43}: an older mawk has no intervals)
+keyline()
+{
+  $AWK 'NF { n++; l = $0 }
+        END { gsub(/[ \t\r]/, "", l); exit !(n == 1 && length(l) == 44 && l ~ /^[A-Za-z0-9+\/]+=$/) }' "$1" 2>/dev/null
+}
+
+said=
+heading()
+{
+  [ -n "$said" ] && return 0
+  said=Y
+  echo
+  echo "# Checking who can read WireGuard's keys and write its configuration..."
+}
+
+#
+# wg-quick: /etc/wireguard, its *.conf and the keys kept beside them
+#
 wgdir=`rootfile /etc/wireguard`
-[ -d "$wgdir" ] || exit 0
+if [ -n "$wgdir" ] && [ -d "$wgdir" ]; then
+  heading
+  # the directory: who can write it can replace what is in it
+  judge /etc/wireguard plain "" "Run 'chown root:root /etc/wireguard' and 'chmod 700 /etc/wireguard'"
+  rootls /etc/wireguard 2>/dev/null | while IFS= read -r sysf
+  do
+    h=`rootfile "$sysf"`
+    [ -n "$h" ] && [ -f "$h" ] || continue
+    case "${sysf##*/}" in
+      *.conf)
+        if $GREP -qi '^[[:space:]]*PrivateKey[[:space:]]*=[[:space:]]*[^[:space:]]' "$h" 2>/dev/null; then
+          judge "$sysf" "a WireGuard private key" "" "Run 'chown root:root $sysf' and 'chmod 600 $sysf'"
+        else
+          judge "$sysf" plain "" "Run 'chown root:root $sysf' and 'chmod 600 $sysf'"
+        fi ;;
+      *[Pp][Uu][Bb]*) ;;
+      *[Pp][Ss][Kk]*|*[Pp]reshared*)
+        keyline "$h" && judge "$sysf" "a WireGuard preshared key" "" "Run 'chown root:root $sysf' and 'chmod 600 $sysf'" ;;
+      *[Pp]riv*|*.key|*[Kk]ey)
+        keyline "$h" && judge "$sysf" "a WireGuard private key" "" "Run 'chown root:root $sysf' and 'chmod 600 $sysf'" ;;
+    esac
+  done
+fi
 
-confs=`rootls /etc/wireguard 2>/dev/null | $GREP '\.conf$'`
-[ -n "$confs" ] || exit 0
-
-echo
-echo "# Checking WireGuard configuration permissions..."
-
-printf '%s\n' "$confs" | while IFS= read -r sysf
+#
+# systemd-networkd: a [WireGuard] section's PrivateKey= in a .netdev
+# file, which networkd reads as root or as systemd-network, and the file
+# PrivateKeyFile= names
+#
+for d in /etc/systemd/network /run/systemd/network /usr/local/lib/systemd/network /usr/lib/systemd/network
+do
+  rootls "$d" 2>/dev/null
+done | $GREP '\.netdev$' | while IFS= read -r sysf
 do
   h=`rootfile "$sysf"`
-  [ -f "$h" ] || continue
-  mode=`$LS -ln "$h" 2>/dev/null | $AWK '{ print $1 }'`
-  case "$mode" in
-    ?????w*|????????w*)
-      message WARN wgrd002w "Run 'chmod 600 $sysf' and 'chown root:root $sysf'." "\`$sysf' is writable by group or others ($mode): local users can alter WireGuard peers, routes or PostUp commands." ;;
+  [ -n "$h" ] && [ -f "$h" ] || continue
+  facts=`$AWK '
+    /^[ \t]*[#;]/ { next }
+    /^[ \t]*\[/ { sec = tolower($0); gsub(/[ \t]/, "", sec); next }
+    sec == "[wireguard]" || sec == "[wireguardpeer]" {
+      line = $0; sub(/^[ \t]+/, "", line)
+      k = line; sub(/[ \t]*=.*/, "", k); v = line; sub(/^[^=]*=[ \t]*/, "", v); sub(/[ \t]+$/, "", v)
+      if (v == "") next
+      if (k == "PrivateKey") print "inline private"
+      else if (k == "PresharedKey") print "inline preshared"
+      else if (k == "PrivateKeyFile" && v ~ /^\//) print "file private " v
+      else if (k == "PresharedKeyFile" && v ~ /^\//) print "file preshared " v
+    }' "$h" 2>/dev/null`
+  [ -n "$facts" ] || continue
+  heading
+  case "$facts" in
+    *"inline private"*) judge "$sysf" "a WireGuard private key" systemd-network "Run 'chown root:systemd-network $sysf' and 'chmod 640 $sysf'" ;;
+    *"inline preshared"*) judge "$sysf" "a WireGuard preshared key" systemd-network "Run 'chown root:systemd-network $sysf' and 'chmod 640 $sysf'" ;;
   esac
-  if $GREP -qi '^[[:space:]]*PrivateKey[[:space:]]*=' "$h" 2>/dev/null; then
-    case "$mode" in
-      ????r*|???????r*)
-        message FAIL wgrd001f "Run 'chmod 600 $sysf' and rotate the exposed WireGuard private key if local users had access." "\`$sysf' holds a WireGuard PrivateKey and is readable past root ($mode): local users can read the tunnel key." ;;
-    esac
-  fi
+  printf '%s\n' "$facts" | $SED -n 's/^file \([a-z]*\) /\1 /p' | while IFS=' ' read -r kind kf
+  do
+    kh=`rootfile "$kf"`
+    [ -n "$kh" ] && [ -f "$kh" ] || continue
+    judge "$kf" "a WireGuard $kind key" systemd-network "Run 'chown root:systemd-network $kf' and 'chmod 640 $kf'"
+  done
 done
 
 exit 0

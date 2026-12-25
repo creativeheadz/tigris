@@ -2,8 +2,16 @@ Id: wgrd002w
 Severity: WARN
 Category: network
 Check: check_wireguard
-Fix: Run 'chmod 600 /etc/wireguard/*.conf' (chown root:root).
-References: wg(8); wg-quick(8)
+Fix: Run 'chown root:root FILE' and 'chmod 600 FILE'; 'chmod 700 /etc/wireguard' for the directory.
+References: wg(8); wg-quick(8); systemd.netdev(5)
 Controls: CIS 3.3, 3.10; NIST AC-3, SC-12; ISO 8.3, 8.24; CE Secure configuration
 
-A WireGuard configuration file is writable by group or others. Local users can add rogue peers, alter AllowedIPs routes, or inject arbitrary root commands via PostUp/PreDown.
+A WireGuard configuration, or /etc/wireguard itself, can be written by
+someone other than root. Whoever writes a tunnel's configuration
+chooses its peers and what is routed to them, so they can send this
+host's traffic through a machine of their own. In a wg-quick
+configuration they can do more: its PreUp, PostUp, PreDown and PostDown
+lines are commands, and wg-quick runs them as root.
+
+A file under a directory that keeps everyone else out is not reported:
+nobody can reach it to write it.
