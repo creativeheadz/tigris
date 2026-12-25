@@ -116,13 +116,16 @@ tigris --webhook "$URL" > "$W/out2" 2>&1; st=$?
 # --- a post that fails: said, without the URL's secret part, and the
 # audit's reports and exit status are what they would have been
 conf "Tigris_Webhook_Cmd=false"
-n0=`ls "$W/log" | wc -l`
+# (the reports of the runs before are cleared first: a report's name
+# carries the second, and a run in the same second as the last one
+# writes over it and adds no file)
+rm -f "$W"/log/*
 tigris --webhook 'https://user:pw@hooks.example.invalid/services/T0000/B0000/s3cr3tt0k3n?k=v' > "$W/out3" 2>&1; st=$?
 grep -q 'the webhook at https://hooks.example.invalid did not take' "$W/out3" &&
   ok "a post that fails is said, the URL as far as its host" || { bad "failed post"; cat "$W/out3"; }
 grep -q 's3cr3tt0k3n\|user:pw\|k=v' "$W/out3" && { bad "the webhook's secret is in the message:"; cat "$W/out3"; } ||
   ok "the path, the query and the user:password are not printed"
-case $st in 0|3|4|5) [ "`ls "$W/log" | wc -l`" -gt "$n0" ] && ok "the reports are written and the exit status is the audit's ($st)" || bad "no report after a failed post" ;;
+case $st in 0|3|4|5) ls "$W"/log/security.report.*.jsonl >/dev/null 2>&1 && ok "the reports are written and the exit status is the audit's ($st)" || bad "no report after a failed post" ;;
   *) bad "a failed post changed the exit status: $st" ;; esac
 
 [ $fail -eq 0 ] && echo "PASS"

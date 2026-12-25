@@ -11,11 +11,13 @@
 # job died at its first step on a binary keyring, so none of the steps
 # after it ran on any push.
 #
-# syntax: every tracked file under the scripts' directories that is not
-# data (by name) and holds no NUL byte, through sh -n. A binary file
-# added later is passed over and named, not parsed.
-# shellcheck: the entry points and the checks, at the error level.
-# Without shellcheck installed that half says SKIP and does not fail.
+# The syntax half: every tracked file under the scripts' directories that
+# is not data (by name) and holds no NUL byte, through sh -n. A binary
+# file added later is passed over and named, not parsed.
+# The ShellCheck half: the entry points and the checks, at the error
+# level. Without shellcheck installed it says SKIP and does not fail.
+# (No comment here may begin with the tool's name and a colon: it reads
+# such a line as a directive to itself, and stops.)
 #
 # Not a *_check.sh: it needs git, which the containers tests/all.sh
 # runs in do not have.
