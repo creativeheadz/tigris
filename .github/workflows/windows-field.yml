@@ -1,0 +1,95 @@
+name: Windows field pass
+
+# The Windows engine on a real Windows: GitHub's own runner, started by
+# hand from the Actions tab (Run workflow). Nothing starts it otherwise.
+#
+# CI proves the engine and each check's judging half from fixtures, under
+# PowerShell 7 on Linux (tests/windows_check.sh). What it cannot prove is
+# the half of each check that reads the host: Get-MpComputerStatus, the
+# registry, WSMan, net accounts, auditpol. This job runs them, under
+# Windows PowerShell 5.1 and under PowerShell 7, on whatever Windows
+# Server GitHub's runner is, as an administrator:
+#
+# - the fixtures first, under both, with the exit status each must give:
+#   the same engine on the system it was written for;
+# - then a live audit of the runner under each. Its findings are the
+#   runner's own business and fail nothing. A check that throws
+#   (win031e) fails the job and is printed: that is a defect in a part
+#   nothing else runs.
+#
+# The reports are kept as an artifact, to read what the checks made of a
+# real host. Written on 25 December 2026 and not yet run: its first run
+# is its own test. Only on GitHub: the Gitea runners have no Windows.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  field:
+    name: The engine on a GitHub Windows runner
+    if: github.server_url == 'https://github.com'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The fixtures, under Windows PowerShell 5.1 and PowerShell 7
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = 0
+          foreach ($ps in 'powershell', 'pwsh') {
+            foreach ($case in @(@('weak', 4), @('weak2', 4), @('weak3', 3), @('broken', 4), @('clean', 0))) {
+              $name = $case[0]; $want = $case[1]
+              $dir = "out\fixtures\$ps\$name"
+              New-Item -ItemType Directory -Force -Path $dir | Out-Null
+              & $ps -NoProfile -NonInteractive -File windows\tigris.ps1 -FixtureFile "tests\fixtures\windows\$name.json" -OutDir $dir -Quiet
+              $rc = $LASTEXITCODE
+              if ($rc -eq $want) { Write-Output "ok   ${ps}: $name exits $rc" }
+              else { Write-Output "FAIL ${ps}: $name exits $rc, expected $want"; $bad = 1 }
+              $report = Get-ChildItem -Path $dir -Filter '*.jsonl' | Select-Object -First 1
+              if (-not $report) { Write-Output "FAIL ${ps}: $name wrote no report"; $bad = 1; continue }
+              if ($name -ne 'broken' -and (Select-String -Path $report.FullName -Pattern '"id":"win031e"' -Quiet)) {
+                Write-Output "FAIL ${ps}: a check threw on $name"
+                Select-String -Path $report.FullName -Pattern '"id":"win031e"' | ForEach-Object { Write-Output $_.Line }
+                $bad = 1
+              }
+              # plain ASCII and LF, whatever this system's own line ends are
+              $bytes = [System.IO.File]::ReadAllBytes($report.FullName)
+              if ($bytes | Where-Object { $_ -gt 126 -or $_ -eq 13 } | Select-Object -First 1) {
+                Write-Output "FAIL ${ps}: the report of $name is not plain ASCII with LF line ends"; $bad = 1
+              }
+            }
+          }
+          exit $bad
+      - name: A live audit of this runner, under each
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = 0
+          foreach ($ps in 'powershell', 'pwsh') {
+            $dir = "out\live\$ps"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            & $ps -NoProfile -NonInteractive -File windows\tigris.ps1 -OutDir $dir -Identity field
+            $rc = $LASTEXITCODE
+            Write-Output "${ps}: the live audit exits $rc"
+            if ($rc -lt 0 -or $rc -eq 1 -or $rc -gt 5) { Write-Output "FAIL ${ps}: the audit did not run"; $bad = 1; continue }
+            $report = Get-ChildItem -Path $dir -Filter '*.jsonl' | Select-Object -First 1
+            if (-not $report) { Write-Output "FAIL ${ps}: no report"; $bad = 1; continue }
+            $threw = @(Select-String -Path $report.FullName -Pattern '"id":"win031e"')
+            if ($threw.Count -gt 0) {
+              Write-Output "FAIL ${ps}: checks threw on a real host ($($threw.Count)):"
+              $threw | ForEach-Object { Write-Output $_.Line }
+              $bad = 1
+            }
+            Write-Output "--- what it made of this runner:"
+            Get-Content -Path ($report.FullName -replace '\.jsonl$', '')
+          }
+          exit $bad
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tigris-windows-field
+          path: out/

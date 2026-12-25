@@ -109,13 +109,24 @@ if run_section docker; then
     say "   git ls-files -z | xargs -0 chmod go-w"
     fail=1
   elif command -v docker >/dev/null 2>&1; then
+    # CI's runners pull these images fresh. A copy three months old here
+    # built the .apk happily while CI's had been failing for weeks: the
+    # Alpine there had a newer abuild. Pulled first, unless told not to.
+    if [ -z "$TIGRIS_CI_NOPULL" ]; then
+      say "== docker: the images CI uses, as fresh as CI's (TIGRIS_CI_NOPULL=1 to use the local copies)"
+      for img in debian:stable debian:sid ubuntu:24.04 debian:bullseye archlinux:latest alpine:latest fedora:latest rockylinux:9 opensuse/tumbleweed:latest
+      do
+        docker pull -q "$img" >/dev/null 2>&1 || say "   could not pull $img: the local copy is used"
+      done
+    fi
     say "== docker: every suite under mawk, gawk and busybox awk"
     docker run --rm -v "$PWD:/tiger:ro" debian:stable sh -c 'apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq binutils file procps diffutils bsdextrautils sudo python3-jsonschema >/dev/null 2>&1; sh /tiger/tests/all.sh' || fail=1
     docker run --rm -v "$PWD:/tiger:ro" archlinux:latest sh -c 'pacman -Sy --noconfirm -q inetutils binutils file diffutils procps-ng sudo python-jsonschema >/dev/null 2>&1; sh /tiger/tests/all.sh' || fail=1
     docker run --rm -v "$PWD:/tiger:ro" alpine:latest sh -c 'apk add -q coreutils binutils file diffutils procps sudo py3-jsonschema >/dev/null 2>&1; sh /tiger/tests/all.sh' || fail=1
 
     say "== docker: Debian checks"
-    for img in debian:stable debian:sid ubuntu:24.04; do
+    # (bullseye, as CI has it: the last release whose image has not merged /usr)
+    for img in debian:stable debian:sid ubuntu:24.04 debian:bullseye; do
       echo "-- $img"
       docker run --rm -v "$PWD:/tiger:ro" "$img" sh /tiger/tests/deb_checks.sh || fail=1
     done

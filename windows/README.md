@@ -108,5 +108,10 @@ limits, until then:
 - Without the BitLocker module (a server without the feature) the
   system volume is not judged.
 
+`.github/workflows/windows-field.yml` is the first step of that pass:
+started by hand on GitHub, it runs the fixtures and then a live audit of
+GitHub's own Windows runner, under Windows PowerShell 5.1 and PowerShell
+7, keeps the reports, and fails when a check throws on the real host.
+
 Findings from a real host that look wrong are worth an issue: they are
 how this list gets shorter.

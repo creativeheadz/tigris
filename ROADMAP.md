@@ -1038,9 +1038,11 @@ schema, the compliance mapping and the explanations.
   `auditpol`) have never run on Windows. Known before it starts:
   `net accounts` and `auditpol` are read in English only; a
   third-party antivirus is recognised by its Security Center
-  registration alone; Remote Desktop's policy keys are not read. A
-  manually started job on a GitHub Windows runner would be a first
-  pass at no cost.
+  registration alone; Remote Desktop's policy keys are not read.
+  `.github/workflows/windows-field.yml` is a first pass at no cost:
+  started by hand, it runs the fixtures and a live audit on GitHub's
+  Windows runner under Windows PowerShell 5.1 and PowerShell 7, and
+  fails on any check that throws. Written, and not yet run.
 
 ## Engineering, ongoing
 
